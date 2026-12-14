@@ -46,6 +46,15 @@ function validEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 }
 
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  if (typeof error === "string" && error.trim()) return error;
+  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
+    return error.message;
+  }
+  return "요청을 처리하지 못했습니다.";
+}
+
 async function requireAdministrator(request: Request) {
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
@@ -150,9 +159,10 @@ Deno.serve(async (request) => {
   }
   if (request.method !== "POST") return jsonResponse({ error: "지원하지 않는 요청입니다." }, 405, origin);
 
+  let action = "unknown";
   try {
     const body = await request.json();
-    const action = requiredString(body.action, "요청", 40);
+    action = requiredString(body.action, "요청", 40);
     const administrator = await requireAdministrator(request);
 
     if (action === "list-applications") {
@@ -185,8 +195,8 @@ Deno.serve(async (request) => {
         });
         try {
           await setTrainerApproval(application.user_id, true, {
-          email_confirm: true,
-          ban_duration: "none",
+            email_confirm: true,
+            ban_duration: "none",
           });
         } catch (authError) {
           await setProfile(application.user_id, { active: false });
@@ -279,7 +289,8 @@ Deno.serve(async (request) => {
 
     return jsonResponse({ error: "알 수 없는 요청입니다." }, 400, origin);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "요청을 처리하지 못했습니다.";
+    const message = getErrorMessage(error);
+    console.error("trainer-management request failed", { action, message });
     const status = message.includes("관리자 로그인이 필요") || message.includes("관리자 권한") ? 403 : 400;
     return jsonResponse({ error: message }, status, origin);
   }

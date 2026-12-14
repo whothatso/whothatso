@@ -23,8 +23,30 @@ async function callTrainerManagement(action, details = {}) {
     },
     body: JSON.stringify({ action, ...details })
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.error || '요청을 처리하지 못했습니다.');
+  const responseText = await response.text();
+  let result = {};
+  if (responseText) {
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      if (!response.ok) throw new Error(responseText.slice(0, 300));
+      throw new Error(`서버 응답 형식이 올바르지 않습니다. (HTTP ${response.status})`);
+    }
+  }
+  if (!response.ok) {
+    const errorMessage = result && typeof result === 'object'
+      ? [
+          result.error,
+          result.message,
+          result.msg,
+          result.error && result.error.message
+        ].find(message => typeof message === 'string' && message.trim())
+      : '';
+    throw new Error(errorMessage || `요청을 처리하지 못했습니다. (HTTP ${response.status})`);
+  }
+  if (!result || typeof result !== 'object') {
+    throw new Error(`서버 응답 형식이 올바르지 않습니다. (HTTP ${response.status})`);
+  }
   return result;
 }
 
@@ -67,10 +89,14 @@ async function renderTrainerApplications() {
             ${app.note ? `<p class="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg px-3 py-2">${escapeTrainerText(app.note)}</p>` : ''}
             <p class="text-[11px] text-slate-400 mt-2">신청일시: ${new Date(app.created_at).toLocaleString('ko-KR')}</p>
           </div>
-          ${app.status === 'pending' ? `<div class="flex gap-2 shrink-0">
-            <button type="button" data-application-action="approve" data-id="${escapeTrainerText(app.id)}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">승인</button>
-            <button type="button" data-application-action="reject" data-id="${escapeTrainerText(app.id)}" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">거절</button>
-          </div>` : ''}
+          ${app.status === 'pending'
+            ? app.user_id
+              ? `<div class="flex gap-2 shrink-0">
+                  <button type="button" data-application-action="approve" data-id="${escapeTrainerText(app.id)}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">승인</button>
+                  <button type="button" data-application-action="reject" data-id="${escapeTrainerText(app.id)}" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">거절</button>
+                </div>`
+              : '<p class="text-xs font-bold text-amber-700">로그인 계정이 연결되지 않아 승인할 수 없습니다. 새 가입 신청이 필요합니다.</p>'
+            : ''}
         </div>
       </article>`;
     }).join('');
