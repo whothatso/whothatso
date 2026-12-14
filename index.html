@@ -982,6 +982,8 @@
 
     // ==================== 로컬스토리지 영구 저장 및 초기 샘플 데이터 ====================
     const STORAGE_KEY = 'bodychannel_pt_system_v2';
+    const SUPABASE_URL = 'https://thquswbstnhplqyxwdum.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_f35UAsDpH1ZkP5dzP9rYuA_7OyFZwG6';
     let currentPrintPlainText = '';
     let currentEvalStage = 'daily';
     let currentAppMode = 'admin';
@@ -1231,25 +1233,47 @@
       ]
     };
 
-    function persistAppData() {
+    async function persistAppData() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        await fetch(`${SUPABASE_URL}/rest/v1/app_state?on_conflict=key`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': 'resolution=merge-duplicates'
+          },
+          body: JSON.stringify({ key: 'main', value: appData, updated_at: new Date().toISOString() })
+        });
       } catch (e) {
-        console.warn('LocalStorage save failed:', e);
+        console.warn('Shared data save failed:', e);
       }
     }
 
-    function loadAppData() {
+    async function loadAppData() {
       try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed.members && parsed.logs && parsed.evaluations) {
-            appData = parsed;
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?key=eq.main&select=value`, {
+          headers: {
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+          }
+        });
+        if (response.ok) {
+          const rows = await response.json();
+          if (rows.length && rows[0].value && rows[0].value.members && rows[0].value.logs && rows[0].value.evaluations) {
+            appData = rows[0].value;
+          } else {
+            await persistAppData();
           }
         }
       } catch (e) {
-        console.warn('LocalStorage load failed:', e);
+        console.warn('Shared data load failed:', e);
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.members && parsed.logs && parsed.evaluations) appData = parsed;
+        }
       }
       // 기존 데이터에 packages 이력 배열이 없는 경우 자동 보정
       appData.members.forEach(m => {
@@ -1271,8 +1295,8 @@
     }
 
     // ==================== 초기화 및 유틸리티 ====================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadAppData();
+    window.addEventListener('DOMContentLoaded', async () => {
+      await loadAppData();
       const today = new Date().toISOString().split('T')[0];
       document.getElementById('m-measure-date').value = today;
       document.getElementById('r-date').value = today;
@@ -1281,6 +1305,29 @@
 
       buildWorkoutRows(6);
       refreshAllViews();
+
+      setInterval(async () => {
+        try {
+          const response = await fetch(`${SUPABASE_URL}/rest/v1/app_state?key=eq.main&select=value`, {
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+            }
+          });
+          if (!response.ok) return;
+          const rows = await response.json();
+          if (!rows.length) return;
+          const sharedData = rows[0].value;
+          if (JSON.stringify(sharedData) !== JSON.stringify(appData)) {
+            appData = sharedData;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            refreshAllViews();
+            showToast('다른 기기에서 변경된 PT 운영 데이터가 동기화되었습니다.');
+          }
+        } catch (e) {
+          console.warn('Shared data polling failed:', e);
+        }
+      }, 15000);
     });
 
     // ==================== 듀얼 모드 전환 & 회원 전용 마이페이지 ====================
