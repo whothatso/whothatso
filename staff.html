@@ -86,6 +86,20 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <div id="trainer-app-modal" class="fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-amber-600">TRAINER APPLICATIONS</span>
+          <h2 class="text-lg font-extrabold text-slate-900">트레이너 가입 신청 관리</h2>
+        </div>
+        <button type="button" onclick="closeTrainerApplications()" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto" id="trainer-app-list">
+        <p class="text-sm text-slate-500 text-center py-8">신청 목록을 불러오는 중입니다.</p>
+      </div>
+    </div>
+  </div>
   <div id="role-login-overlay" class="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-[#1e3a5f] px-6 py-5 text-white">
@@ -199,6 +213,9 @@
             </div>
 
             <div class="flex items-center gap-1.5">
+              <button onclick="openTrainerApplications()" class="px-2.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-semibold transition shadow-sm">
+                가입 신청
+              </button>
               <button onclick="createTrainerAccount()" class="px-2.5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold transition shadow-sm">
                 트레이너 계정
               </button>
@@ -1453,6 +1470,102 @@
         const errorBox = document.getElementById('role-login-error');
         errorBox.textContent = '회원 정보 또는 휴대폰 뒷자리 4자리 PIN이 일치하지 않습니다.';
         errorBox.classList.remove('hidden');
+      }
+    }
+
+    async function openTrainerApplications() {
+      if (currentRole !== 'admin') return;
+      document.getElementById('trainer-app-modal').classList.remove('hidden');
+      await renderTrainerApplications();
+    }
+
+    function closeTrainerApplications() {
+      document.getElementById('trainer-app-modal').classList.add('hidden');
+    }
+
+    async function renderTrainerApplications() {
+      const container = document.getElementById('trainer-app-list');
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/trainer_applications?select=*&order=created_at.desc`, {
+          headers: {
+            apikey: SUPABASE_PUBLISHABLE_KEY,
+            Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
+          }
+        });
+        if (!response.ok) throw new Error('신청 목록을 불러오지 못했습니다.');
+        const applications = await response.json();
+        if (!applications.length) {
+          container.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">아직 접수된 가입 신청이 없습니다.</p>';
+          return;
+        }
+        container.innerHTML = applications.map(app => {
+          const statusMap = {
+            pending: ['bg-amber-100 text-amber-800', '승인 대기'],
+            approved: ['bg-emerald-100 text-emerald-800', '승인 완료'],
+            rejected: ['bg-rose-100 text-rose-800', '거절']
+          };
+          const badge = statusMap[app.status] || statusMap.pending;
+          return `
+            <article class="border border-slate-200 rounded-xl p-4 mb-3 bg-white">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <strong class="text-base text-slate-900">${app.name}</strong>
+                    <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${badge[0]}">${badge[1]}</span>
+                  </div>
+                  <p class="text-sm text-slate-600 mt-1">연락처: ${app.phone}</p>
+                  <p class="text-sm text-slate-600">센터: ${app.center}</p>
+                  ${app.note ? `<p class="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg px-3 py-2">${app.note}</p>` : ''}
+                  <p class="text-[11px] text-slate-400 mt-2">신청일시: ${new Date(app.created_at).toLocaleString('ko-KR')}</p>
+                </div>
+                ${app.status === 'pending' ? `
+                  <div class="flex gap-2 shrink-0">
+                    <button type="button" onclick="approveTrainerApplication('${app.id}','${app.name.replace(/'/g, "\\'")}','${app.phone.replace(/'/g, "\\'")}','${app.center.replace(/'/g, "\\'")}')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">승인</button>
+                    <button type="button" onclick="rejectTrainerApplication('${app.id}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">거절</button>
+                  </div>
+                ` : ''}
+              </div>
+            </article>
+          `;
+        }).join('');
+      } catch (error) {
+        container.innerHTML = `<p class="text-sm text-rose-700 text-center py-8">${error.message}</p>`;
+      }
+    }
+
+    async function updateTrainerApplication(applicationId, status) {
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/trainer_applications?id=eq.${encodeURIComponent(applicationId)}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: 'eic000123@gmail.com'
+        })
+      });
+      if (!response.ok) throw new Error('신청 상태 변경에 실패했습니다.');
+      await renderTrainerApplications();
+    }
+
+    async function approveTrainerApplication(applicationId, name, phone, center) {
+      try {
+        await updateTrainerApplication(applicationId, 'approved');
+        showToast(`${name} 트레이너 가입 신청을 승인했습니다. 계정 개설 시 센터는 ${center}로 지정하세요.`);
+      } catch (error) {
+        showToast(error.message, true);
+      }
+    }
+
+    async function rejectTrainerApplication(applicationId) {
+      try {
+        await updateTrainerApplication(applicationId, 'rejected');
+        showToast('가입 신청을 거절했습니다.');
+      } catch (error) {
+        showToast(error.message, true);
       }
     }
 
