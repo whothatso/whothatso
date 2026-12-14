@@ -1708,7 +1708,7 @@
               ${ex.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${ex.note}</p>` : ''}
             </div>
             <div class="flex items-center gap-2 ml-auto shrink-0">
-              ${renderExerciseVideoButton(ex.videoUrl)}
+              ${renderExerciseVideoButton(ex.videoUrl, log.videoUrl, log.videoBlobId ? `member-video-slot-${log.id}` : '')}
               <span class="px-2.5 py-1 bg-slate-100 text-slate-800 font-bold rounded-lg whitespace-nowrap">
                 ${ex.weight ? ex.weight + 'kg · ' : ''}${ex.reps} × ${ex.sets}세트
               </span>
@@ -1932,18 +1932,29 @@
       return match ? `https://www.youtube.com/embed/${match[1]}` : null;
     }
 
-    function renderExerciseVideoButton(videoUrl) {
-      if (!videoUrl) return '';
-      if (typeof videoUrl !== 'string') return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
-      try {
-        const url = new URL(videoUrl);
-        if (url.protocol !== 'https:' || url.username || url.password) {
-          return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
+    function renderExerciseVideoButton(videoUrl, sessionVideoUrl = '', videoSlotId = '') {
+      let hasInvalidUrl = false;
+      for (const source of [videoUrl, sessionVideoUrl]) {
+        if (!source) continue;
+        if (typeof source !== 'string') {
+          hasInvalidUrl = true;
+          continue;
         }
-        return `<a href="${url.href}" target="_blank" rel="noopener noreferrer" aria-label="운동 영상 새 창에서 열기" class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-[11px] font-bold whitespace-nowrap">▶ 영상 보기</a>`;
-      } catch {
-        return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
+        try {
+          const url = new URL(source.trim());
+          if ((url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password) {
+            return `<a href="${url.href}" target="_blank" rel="noopener noreferrer" aria-label="운동 영상 새 창에서 열기" class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-[11px] font-bold whitespace-nowrap">▶ 영상 보기</a>`;
+          }
+          hasInvalidUrl = true;
+        } catch {
+          hasInvalidUrl = true;
+        }
       }
+      if (videoSlotId) {
+        return `<a href="#${encodeURIComponent(videoSlotId)}" aria-label="수업 영상 위치로 이동" class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-[11px] font-bold whitespace-nowrap">▶ 영상 보기</a>`;
+      }
+      const label = hasInvalidUrl ? '영상 링크 확인' : '영상 미등록';
+      return `<button type="button" disabled title="트레이너가 해당 종목 또는 회차에 영상을 등록하면 볼 수 있습니다." class="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-slate-400 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-not-allowed">▶ ${label}</button>`;
     }
 
     // ==================== 수업 영상 선택 & 대화 녹음(STT) 컨트롤 ====================
@@ -2832,29 +2843,67 @@
         videoFile: tr.querySelector('.ex-video-file')?.files?.[0] || null
       })).filter(ex => ex.name !== '');
 
+      if (!exerciseDrafts.length) {
+        showToast('최소 1개 이상의 운동 종목을 입력해 주세요.', true);
+        return;
+      }
+
+      const logId = 'log_' + Date.now();
+      let sessionVideoUrl = document.getElementById('log-video-url').value.trim();
+      if (pendingVideoFile) {
+        const safeName = pendingVideoFile.name.replace(/[^a-zA-Z0-9가-힣._-]/g, '_');
+        const objectPath = `${memberId}/${logId}/session-${safeName}`;
+        let uploadResponse;
+        try {
+          uploadResponse = await fetch(`${SUPABASE_URL}/storage/v1/object/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+              'Content-Type': pendingVideoFile.type || 'application/octet-stream',
+              'x-upsert': 'true'
+            },
+            body: pendingVideoFile
+          });
+        } catch {
+          showToast('수업 영상 공유 업로드에 실패했습니다. 네트워크를 확인하고 다시 시도해 주세요.', true);
+          return;
+        }
+        if (!uploadResponse.ok) {
+          showToast('수업 영상 공유 업로드에 실패했습니다. 다시 시도해 주세요.', true);
+          return;
+        }
+        sessionVideoUrl = `${SUPABASE_URL}/storage/v1/object/public/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`;
+      }
+
       const exercises = [];
       for (let i = 0; i < exerciseDrafts.length; i++) {
         const ex = exerciseDrafts[i];
         let uploadedVideoUrl = ex.videoUrl;
         if (ex.videoFile) {
-          const logId = 'log_' + Date.now();
           const safeName = ex.videoFile.name.replace(/[^a-zA-Z0-9가-힣._-]/g, '_');
           const objectPath = `${memberId}/${logId}/exercise-${i + 1}-${safeName}`;
-          const uploadResponse = await fetch(`${SUPABASE_URL}/storage/v1/object/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`, {
-            method: 'POST',
-            headers: {
-              'apikey': SUPABASE_PUBLISHABLE_KEY,
-              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-              'Content-Type': ex.videoFile.type || 'application/octet-stream',
-              'x-upsert': 'true'
-            },
-            body: ex.videoFile
-          });
-          if (!uploadResponse.ok) {
-            showToast(`${ex.name} 종목 영상 업로드에 실패했습니다.`, true);
-          } else {
-            uploadedVideoUrl = `${SUPABASE_URL}/storage/v1/object/public/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`;
+          let uploadResponse;
+          try {
+            uploadResponse = await fetch(`${SUPABASE_URL}/storage/v1/object/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`, {
+              method: 'POST',
+              headers: {
+                'apikey': SUPABASE_PUBLISHABLE_KEY,
+                'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+                'Content-Type': ex.videoFile.type || 'application/octet-stream',
+                'x-upsert': 'true'
+              },
+              body: ex.videoFile
+            });
+          } catch {
+            showToast(`${ex.name} 종목 영상 업로드 중 네트워크 오류가 발생했습니다. 수업 일지는 저장되지 않았습니다.`, true);
+            return;
           }
+          if (!uploadResponse.ok) {
+            showToast(`${ex.name} 종목 영상 업로드에 실패했습니다. 수업 일지는 저장되지 않았습니다.`, true);
+            return;
+          }
+          uploadedVideoUrl = `${SUPABASE_URL}/storage/v1/object/public/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`;
         }
         exercises.push({
           name: ex.name,
@@ -2871,14 +2920,8 @@
         return;
       }
 
-      const logId = 'log_' + Date.now();
       let videoBlobId = null;
       let audioBlobId = null;
-
-      if (pendingVideoFile) {
-        videoBlobId = 'vid_' + logId;
-        await saveMediaBlob(videoBlobId, pendingVideoFile, { name: pendingVideoFile.name });
-      }
       if (pendingAudioBlob) {
         audioBlobId = 'aud_' + logId;
         await saveMediaBlob(audioBlobId, pendingAudioBlob, { type: 'audio/webm' });
@@ -2895,7 +2938,7 @@
         reason: document.getElementById('log-reason').value.trim(),
         exercises: exercises,
         videoBlobId: videoBlobId,
-        videoUrl: document.getElementById('log-video-url').value.trim(),
+        videoUrl: sessionVideoUrl,
         videoMemo: document.getElementById('log-video-memo').value.trim(),
         audioBlobId: audioBlobId,
         transcript: document.getElementById('log-transcript').value.trim(),
@@ -3062,7 +3105,7 @@
           if (vSlot && embedUrl) {
             vSlot.innerHTML = `<iframe src="${embedUrl}" class="w-full aspect-video rounded-lg border-0" allowfullscreen></iframe>`;
           } else if (vSlot) {
-            vSlot.innerHTML = `<a href="${log.videoUrl}" target="_blank" class="inline-block px-2.5 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-lg">유튜브 영상 보기 ↗</a>`;
+            vSlot.innerHTML = `<a href="${log.videoUrl}" target="_blank" rel="noopener noreferrer" class="inline-block px-2.5 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-lg">수업 영상 열기 ↗</a>`;
           }
         }
 
