@@ -102,6 +102,34 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <div id="trainer-app-modal" class="fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-amber-600">TRAINER APPLICATIONS</span>
+          <h2 class="text-lg font-extrabold text-slate-900">트레이너 가입 신청 관리</h2>
+        </div>
+        <button type="button" onclick="closeTrainerApplications()" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto" id="trainer-app-list">
+        <p class="text-sm text-slate-500 text-center py-8">신청 목록을 불러오는 중입니다.</p>
+      </div>
+    </div>
+  </div>
+  <div id="trainer-account-modal" class="fixed inset-0 z-[120] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <span class="text-xs font-bold text-sky-600">TRAINER ACCOUNTS</span>
+          <h2 class="text-lg font-extrabold text-slate-900">트레이너 계정 관리</h2>
+        </div>
+        <button type="button" onclick="closeTrainerAccounts()" class="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto" id="trainer-account-list">
+        <p class="text-sm text-slate-500 text-center py-8">트레이너 계정을 불러오는 중입니다.</p>
+      </div>
+    </div>
+  </div>
   <div id="role-login-overlay" class="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
       <div class="bg-[#1e3a5f] px-6 py-5 text-white">
@@ -218,6 +246,9 @@
             </div>
 
             <div class="flex items-center gap-1.5">
+              <button onclick="openTrainerApplications()" class="px-2.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-semibold transition shadow-sm">
+                가입 신청
+              </button>
               <button onclick="createTrainerAccount()" class="px-2.5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold transition shadow-sm">
                 트레이너 계정
               </button>
@@ -1437,6 +1468,10 @@
         }
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        if (role === 'trainer' && data.user.app_metadata?.trainer_approved !== true) {
+          await supabaseClient.auth.signOut();
+          throw new Error('관리자 승인 후 로그인할 수 있습니다.');
+        }
 
         if (role === 'admin' && email.toLowerCase() === 'eic000123@gmail.com') {
           currentRole = 'admin';
@@ -1480,47 +1515,7 @@
 
     async function createTrainerAccount() {
       if (currentRole !== 'admin') return;
-      const trainerName = window.prompt('트레이너 이름을 입력하세요. 예: 이도현 팀장');
-      if (!trainerName) return;
-      const email = window.prompt('트레이너 로그인 이메일을 입력하세요.');
-      if (!email) return;
-      const password = window.prompt('임시 비밀번호를 입력하세요. (최소 6자)');
-      if (!password || password.length < 6) {
-        showToast('임시 비밀번호는 6자 이상이어야 합니다.', true);
-        return;
-      }
-
-      try {
-        const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
-          method: 'POST',
-          headers: {
-            'apikey': SUPABASE_PUBLISHABLE_KEY,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ email: email.trim(), password })
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.msg || result.message || '트레이너 계정 생성에 실패했습니다.');
-
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        const { data: profileRows, error: profileError } = await supabaseClient
-          .from('profiles')
-          .select('id')
-          .eq('email', email.trim())
-          .maybeSingle();
-        if (profileError) throw profileError;
-        if (!profileRows) throw new Error('생성된 계정 프로필을 찾지 못했습니다.');
-
-        const { error: updateError } = await supabaseClient
-          .from('profiles')
-          .update({ role: 'trainer', trainer_name: trainerName.trim(), active: true })
-          .eq('id', profileRows.id);
-        if (updateError) throw updateError;
-
-        showToast(`${trainerName} 트레이너 계정이 생성되었습니다.`);
-      } catch (error) {
-        showToast(error.message || '트레이너 계정 생성에 실패했습니다.', true);
-      }
+      openTrainerAccounts();
     }
 
     async function handleRoleLogout() {
@@ -1553,10 +1548,13 @@
           .select('role,trainer_name,active')
           .eq('id', existingSession.session.user.id)
           .maybeSingle();
-        if (profileRows && profileRows.active) {
+        if (profileRows && profileRows.active &&
+            (profileRows.role !== 'trainer' || existingSession.session.user.app_metadata?.trainer_approved === true)) {
           currentRole = profileRows.role;
           currentTrainerName = profileRows.trainer_name || '';
           enterRoleView();
+        } else if (profileRows?.role === 'trainer') {
+          await supabaseClient.auth.signOut();
         }
       }
       const today = new Date().toISOString().split('T')[0];
@@ -3723,5 +3721,6 @@ ${comment}`;
       event.target.value = '';
     }
   </script>
+  <script src="trainer-admin.js"></script>
 </body>
 </html>

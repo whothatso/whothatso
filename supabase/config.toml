@@ -1,0 +1,3 @@
+[functions.trainer-management]
+# The function validates the bearer token itself so browser CORS preflights can pass.
+verify_jwt = false

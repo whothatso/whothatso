@@ -32,7 +32,7 @@
       <div id="form-box">
         <h2 class="text-2xl font-extrabold text-slate-900">운영 시스템 사용 신청</h2>
         <p class="text-sm text-slate-500 mt-2 leading-relaxed">
-          신청 내용을 확인한 뒤 관리자 승인 완료 시 트레이너 계정이 개설됩니다.
+          이메일과 비밀번호로 신청하며, 관리자 승인 전에는 로그인할 수 없습니다.
         </p>
 
         <form onsubmit="submitApplication(event)" class="mt-6 space-y-4">
@@ -43,6 +43,15 @@
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">연락처 *</label>
             <input id="trainer-phone" type="tel" required maxlength="20" placeholder="예: 010-1234-5678" class="w-full px-4 py-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">이메일 (로그인 ID) *</label>
+            <input id="trainer-email" type="email" required maxlength="254" autocomplete="email" placeholder="name@example.com" class="w-full px-4 py-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">비밀번호 *</label>
+            <input id="trainer-password" type="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="8자 이상" class="w-full px-4 py-3 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+            <p class="text-xs text-slate-500 mt-1">비밀번호는 계정 생성에만 사용되며 신청 목록에 저장되지 않습니다.</p>
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">센터명 *</label>
@@ -60,15 +69,17 @@
       <div id="success-box" class="hidden text-center py-8">
         <div class="w-14 h-14 mx-auto rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl font-extrabold">✓</div>
         <h2 class="text-xl font-extrabold text-slate-900 mt-4">가입 신청이 접수되었습니다</h2>
-        <p class="text-sm text-slate-500 mt-2 leading-relaxed">관리자 승인 후 트레이너 계정이 개설되며<br />등록된 연락처로 안내될 예정입니다.</p>
+        <p class="text-sm text-slate-500 mt-2 leading-relaxed">관리자 승인 후 로그인할 수 있습니다.<br />이메일 인증 메일을 받았다면 먼저 인증을 완료해 주세요.</p>
         <button type="button" onclick="resetForm()" class="mt-5 px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-sm font-bold">추가 신청하기</button>
       </div>
     </section>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const SUPABASE_URL = 'https://thquswbstnhplqyxwdum.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRocXVzd2JzdG5ocGxxeXh3ZHVtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyMzU1MTcsImV4cCI6MjExMjgxMTUxN30.LRk-43aWWJW-QCjYz97fNYafufFVYDaOBGIFC8T79ds';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     async function submitApplication(event) {
       event.preventDefault();
@@ -76,34 +87,40 @@
       errorBox.classList.add('hidden');
 
       const application = {
-        id: 'ta_' + Date.now(),
         name: document.getElementById('trainer-name').value.trim(),
         phone: document.getElementById('trainer-phone').value.trim(),
+        email: document.getElementById('trainer-email').value.trim().toLowerCase(),
+        password: document.getElementById('trainer-password').value,
         center: document.getElementById('trainer-center').value.trim(),
-        note: document.getElementById('trainer-note').value.trim(),
-        status: 'pending',
-        created_at: new Date().toISOString()
+        note: document.getElementById('trainer-note').value.trim()
       };
+      if (application.password.length < 8) {
+        errorBox.textContent = '비밀번호는 8자 이상 입력해 주세요.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
 
       try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/trainer_applications`, {
-          method: 'POST',
-          headers: {
-            apikey: SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal'
-          },
-          body: JSON.stringify(application)
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: application.email,
+          password: application.password,
+          options: {
+            emailRedirectTo: 'https://whothatso.github.io/whothatso/',
+            data: {
+              trainer_application: true,
+              trainer_name: application.name,
+              phone: application.phone,
+              center: application.center,
+              note: application.note
+            }
+          }
         });
-        if (!response.ok) {
-          const data = await response.text();
-          throw new Error(data || '신청 접수에 실패했습니다.');
-        }
+        if (error) throw error;
+        if (!data.user) throw new Error('인증 계정을 만들지 못했습니다. 다시 시도해 주세요.');
         document.getElementById('form-box').classList.add('hidden');
         document.getElementById('success-box').classList.remove('hidden');
         localStorage.setItem('trainerApplicationUpdated', JSON.stringify({
-          id: application.id,
+          id: data.user.id,
           name: application.name,
           status: 'pending',
           updatedAt: Date.now()
@@ -111,15 +128,22 @@
         if ('BroadcastChannel' in window) {
           const channel = new BroadcastChannel('trainer-applications');
           channel.postMessage({
-            id: application.id,
+            id: data.user.id,
             name: application.name,
             status: 'pending'
           });
           channel.close();
         }
       } catch (error) {
+        if (error.message && /already|registered|exists/i.test(error.message)) {
+          errorBox.textContent = '이미 사용 중인 이메일입니다. 다른 이메일을 입력해 주세요.';
+          errorBox.classList.remove('hidden');
+          return;
+        }
         errorBox.textContent = error.message || '신청 접수에 실패했습니다.';
         errorBox.classList.remove('hidden');
+      } finally {
+        document.getElementById('trainer-password').value = '';
       }
     }
 
