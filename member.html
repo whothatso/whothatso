@@ -152,6 +152,20 @@
       return `<a href="${videoUrl}" target="_blank" class="block border-t border-slate-100 px-3 py-3 text-sm font-bold text-indigo-700">운동 영상 보기 ↗</a>`;
     }
 
+    function renderExerciseVideoButton(videoUrl) {
+      if (!videoUrl) return '';
+      if (typeof videoUrl !== 'string') return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
+      try {
+        const url = new URL(videoUrl);
+        if (url.protocol !== 'https:' || url.username || url.password) {
+          return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
+        }
+        return `<a href="${url.href}" target="_blank" rel="noopener noreferrer" aria-label="운동 영상 새 창에서 열기" class="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-[11px] font-bold whitespace-nowrap">▶ 영상 보기</a>`;
+      } catch {
+        return '<span class="text-[11px] text-amber-700 font-bold">영상 링크 확인 필요</span>';
+      }
+    }
+
     function renderMember(member) {
       document.getElementById('member-title').textContent = `${member.name} 회원님`;
       document.getElementById('member-summary').textContent =
@@ -182,9 +196,12 @@
                   <h3 class="text-sm font-extrabold text-slate-800">운동 종목별 기록</h3>
                   ${(log.exercises || []).map((ex, index) => `
                     <div class="rounded-xl border border-slate-200 overflow-hidden">
-                      <div class="px-3 py-2.5 bg-slate-50 flex items-center justify-between gap-2">
+                      <div class="px-3 py-2.5 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
                         <strong class="text-sm text-slate-800">${index + 1}. ${ex.name}</strong>
-                        <span class="text-xs text-slate-600 whitespace-nowrap">${ex.weight ? ex.weight + 'kg · ' : ''}${ex.reps || '-'} × ${ex.sets || '-'}세트</span>
+                        <div class="flex items-center gap-2 ml-auto shrink-0">
+                          ${renderExerciseVideoButton(ex.videoUrl)}
+                          <span class="text-xs text-slate-600 whitespace-nowrap">${ex.weight ? ex.weight + 'kg · ' : ''}${ex.reps || '-'} × ${ex.sets || '-'}세트</span>
+                        </div>
                       </div>
                       ${ex.note ? `<p class="px-3 py-2 text-xs text-slate-600 border-t border-slate-100">${ex.note}</p>` : ''}
                       ${ex.videoUrl ? renderExerciseVideo(ex.videoUrl) : ''}
