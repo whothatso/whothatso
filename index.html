@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>[바디채널] PT 수업일지</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body {
@@ -49,6 +50,48 @@
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+  <div id="role-login-overlay" class="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-[#1e3a5f] px-6 py-5 text-white">
+        <span class="text-xs font-bold text-sky-300">BODY CHANNEL</span>
+        <h2 class="text-xl font-extrabold mt-1">PT 운영 시스템 로그인</h2>
+        <p class="text-xs text-slate-300 mt-1">관리자·트레이너·회원 권한을 분리합니다.</p>
+      </div>
+      <div class="p-5">
+        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mb-4">
+          <button type="button" onclick="showRoleLogin('admin')" id="role-tab-admin" class="role-tab py-2 rounded-lg text-xs font-extrabold bg-[#1e3a5f] text-white">관리자</button>
+          <button type="button" onclick="showRoleLogin('trainer')" id="role-tab-trainer" class="role-tab py-2 rounded-lg text-xs font-extrabold text-slate-600">트레이너</button>
+          <button type="button" onclick="showRoleLogin('member')" id="role-tab-member" class="role-tab py-2 rounded-lg text-xs font-extrabold text-slate-600">회원</button>
+        </div>
+
+        <form id="staff-login-form" onsubmit="handleStaffLogin(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">이메일</label>
+            <input id="staff-login-email" type="email" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">비밀번호</label>
+            <input id="staff-login-password" type="password" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <button type="submit" id="staff-login-submit" class="w-full py-3 bg-[#1e3a5f] hover:bg-slate-800 text-white font-extrabold rounded-xl text-sm">관리자 로그인</button>
+        </form>
+
+        <form id="role-member-login-form" onsubmit="handleRoleMemberLogin(event)" class="hidden space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">회원 성함</label>
+            <input id="role-member-name" type="text" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">휴대폰 뒷자리 4자리</label>
+            <input id="role-member-pin" type="password" inputmode="numeric" maxlength="4" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm tracking-widest outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+          <button type="submit" class="w-full py-3 bg-[#1e3a5f] hover:bg-slate-800 text-white font-extrabold rounded-xl text-sm">내 PT 기록 보기</button>
+        </form>
+
+        <p id="role-login-error" class="hidden mt-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+      </div>
+    </div>
+  </div>
 
   <!-- 알림 토스트 메시지 -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
@@ -120,6 +163,9 @@
             </div>
 
             <div class="flex items-center gap-1.5">
+              <button onclick="createTrainerAccount()" class="px-2.5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold transition shadow-sm">
+                트레이너 계정
+              </button>
               <button onclick="exportCSV()" class="px-2.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition shadow-sm">
                 엑셀(CSV)
               </button>
@@ -130,6 +176,9 @@
                 불러오기
                 <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)" />
               </label>
+              <button onclick="handleRoleLogout()" class="px-2.5 py-2 bg-rose-500/90 hover:bg-rose-400 text-white rounded-xl text-xs font-semibold transition border border-white/10">
+                로그아웃
+              </button>
             </div>
           </div>
         </div>
@@ -988,6 +1037,9 @@
     let currentEvalStage = 'daily';
     let currentAppMode = 'admin';
     let loggedInMemberId = null;
+    let currentRole = 'guest';
+    let currentTrainerName = '';
+    let supabaseClient = null;
 
     // 영상 및 녹음 임시 상태
     let pendingVideoFile = null;
@@ -1294,9 +1346,153 @@
       });
     }
 
+    function showRoleLogin(role) {
+      document.querySelectorAll('.role-tab').forEach(tab => {
+        tab.className = 'role-tab py-2 rounded-lg text-xs font-extrabold text-slate-600';
+      });
+      document.getElementById(`role-tab-${role}`).className = 'role-tab py-2 rounded-lg text-xs font-extrabold bg-[#1e3a5f] text-white';
+      const staffForm = document.getElementById('staff-login-form');
+      const memberForm = document.getElementById('role-member-login-form');
+      const submit = document.getElementById('staff-login-submit');
+      document.getElementById('role-login-error').classList.add('hidden');
+      if (role === 'member') {
+        staffForm.classList.add('hidden');
+        memberForm.classList.remove('hidden');
+      } else {
+        memberForm.classList.add('hidden');
+        staffForm.classList.remove('hidden');
+        submit.textContent = role === 'admin' ? '관리자 로그인' : '트레이너 로그인';
+        staffForm.dataset.role = role;
+      }
+    }
+
+    async function handleStaffLogin(event) {
+      event.preventDefault();
+      const role = event.currentTarget.dataset.role || 'admin';
+      const email = document.getElementById('staff-login-email').value.trim();
+      const password = document.getElementById('staff-login-password').value;
+      const errorBox = document.getElementById('role-login-error');
+      try {
+        if (!supabaseClient) {
+          supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+        }
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+
+        const { data: profileRows, error: profileError } = await supabaseClient
+          .from('profiles')
+          .select('role,trainer_name,active')
+          .eq('id', data.user.id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+        if (!profileRows || !profileRows.active) throw new Error('승인되지 않은 계정입니다.');
+
+        if (profileRows.role !== role) throw new Error(role === 'admin' ? '관리자 권한이 없는 계정입니다.' : '트레이너 권한이 없는 계정입니다.');
+        currentRole = profileRows.role;
+        currentTrainerName = profileRows.trainer_name || '';
+        enterRoleView();
+      } catch (error) {
+        errorBox.textContent = error.message || '로그인에 실패했습니다.';
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    function handleRoleMemberLogin(event) {
+      event.preventDefault();
+      const name = document.getElementById('role-member-name').value.trim();
+      const pin = document.getElementById('role-member-pin').value.trim();
+      quickMemberLogin(name, pin);
+      if (loggedInMemberId) {
+        currentRole = 'member';
+        enterRoleView();
+      } else {
+        const errorBox = document.getElementById('role-login-error');
+        errorBox.textContent = '회원 정보 또는 휴대폰 뒷자리 4자리 PIN이 일치하지 않습니다.';
+        errorBox.classList.remove('hidden');
+      }
+    }
+
+    async function createTrainerAccount() {
+      if (currentRole !== 'admin') return;
+      const trainerName = window.prompt('트레이너 이름을 입력하세요. 예: 이도현 팀장');
+      if (!trainerName) return;
+      const email = window.prompt('트레이너 로그인 이메일을 입력하세요.');
+      if (!email) return;
+      const password = window.prompt('임시 비밀번호를 입력하세요. (최소 6자)');
+      if (!password || password.length < 6) {
+        showToast('임시 비밀번호는 6자 이상이어야 합니다.', true);
+        return;
+      }
+
+      try {
+        const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email: email.trim(), password })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.msg || result.message || '트레이너 계정 생성에 실패했습니다.');
+
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        const { data: profileRows, error: profileError } = await supabaseClient
+          .from('profiles')
+          .select('id')
+          .eq('email', email.trim())
+          .maybeSingle();
+        if (profileError) throw profileError;
+        if (!profileRows) throw new Error('생성된 계정 프로필을 찾지 못했습니다.');
+
+        const { error: updateError } = await supabaseClient
+          .from('profiles')
+          .update({ role: 'trainer', trainer_name: trainerName.trim(), active: true })
+          .eq('id', profileRows.id);
+        if (updateError) throw updateError;
+
+        showToast(`${trainerName} 트레이너 계정이 생성되었습니다.`);
+      } catch (error) {
+        showToast(error.message || '트레이너 계정 생성에 실패했습니다.', true);
+      }
+    }
+
+    async function handleRoleLogout() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      currentRole = 'guest';
+      currentTrainerName = '';
+      loggedInMemberId = null;
+      document.getElementById('role-login-overlay').classList.remove('hidden');
+    }
+
+    function enterRoleView() {
+      document.getElementById('role-login-overlay').classList.add('hidden');
+      refreshAllViews();
+      if (currentRole === 'member') {
+        switchAppMode('member');
+      } else {
+        switchAppMode('admin');
+      }
+    }
+
     // ==================== 초기화 및 유틸리티 ====================
     window.addEventListener('DOMContentLoaded', async () => {
       await loadAppData();
+      showRoleLogin('admin');
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+      const { data: existingSession } = await supabaseClient.auth.getSession();
+      if (existingSession.session) {
+        const { data: profileRows } = await supabaseClient
+          .from('profiles')
+          .select('role,trainer_name,active')
+          .eq('id', existingSession.session.user.id)
+          .maybeSingle();
+        if (profileRows && profileRows.active) {
+          currentRole = profileRows.role;
+          currentTrainerName = profileRows.trainer_name || '';
+          enterRoleView();
+        }
+      }
       const today = new Date().toISOString().split('T')[0];
       document.getElementById('m-measure-date').value = today;
       document.getElementById('r-date').value = today;
@@ -1332,6 +1528,8 @@
 
     // ==================== 듀얼 모드 전환 & 회원 전용 마이페이지 ====================
     function switchAppMode(mode) {
+      if (currentRole === 'member' && mode !== 'member') return;
+      if (currentRole === 'trainer' && mode === 'member') return;
       currentAppMode = mode;
       const adminBtn = document.getElementById('mode-btn-admin');
       const memberBtn = document.getElementById('mode-btn-member');
@@ -1399,10 +1597,13 @@
 
     function logoutMemberPortal() {
       loggedInMemberId = null;
+      currentRole = 'guest';
       document.getElementById('member-login-box').classList.remove('hidden');
       document.getElementById('member-dashboard-box').classList.add('hidden');
       document.getElementById('login-member-name').value = '';
       document.getElementById('login-member-pin').value = '';
+      document.getElementById('role-login-overlay').classList.remove('hidden');
+      showRoleLogin('member');
     }
 
     async function renderMemberPortalDashboard(memberId) {
@@ -1865,12 +2066,16 @@
     }
 
     function updateHeaderStats() {
-      document.getElementById('stat-members').textContent = `${appData.members.length}명`;
-      document.getElementById('stat-logs').textContent = `${appData.logs.length}건`;
+      const visibleMembers = getVisibleMembers();
+      const visibleIds = new Set(visibleMembers.map(m => m.id));
+      const visibleLogs = appData.logs.filter(l => visibleIds.has(l.memberId));
+      const visibleEvaluations = appData.evaluations.filter(ev => visibleIds.has(ev.memberId));
+      document.getElementById('stat-members').textContent = `${visibleMembers.length}명`;
+      document.getElementById('stat-logs').textContent = `${visibleLogs.length}건`;
 
       let totalChecks = 0;
       let passChecks = 0;
-      appData.evaluations.forEach(ev => {
+      visibleEvaluations.forEach(ev => {
         ev.results.forEach(r => {
           totalChecks++;
           if (r.status === 'Pass') passChecks++;
@@ -1880,13 +2085,24 @@
       document.getElementById('stat-pass').textContent = `${passRate}%`;
     }
 
+    function getVisibleMembers() {
+      if (currentRole === 'trainer') {
+        return appData.members.filter(m => m.trainer === currentTrainerName);
+      }
+      if (currentRole === 'member') {
+        return appData.members.filter(m => m.id === loggedInMemberId);
+      }
+      return appData.members;
+    }
+
     function populateMemberSelects() {
       const selects = ['r-member-select', 'log-member-select', 'eval-member-select', 'report-member-select'];
+      const visibleMembers = getVisibleMembers();
       selects.forEach(id => {
         const sel = document.getElementById(id);
         if (!sel) return;
         const prevVal = sel.value;
-        sel.innerHTML = appData.members.map(m => {
+        sel.innerHTML = visibleMembers.map(m => {
           const roundTag = m.packages && m.packages.length > 1 ? ` · 재등록 ${m.packages.length - 1}차` : '';
           return `<option value="${m.id}">${m.name} 회원 (누적 ${m.packageCount}회권${roundTag} · ${m.programLabel || getDefaultProgramLabel(m.packageCount)} · ${m.trainer})</option>`;
         }).join('');
@@ -2308,7 +2524,7 @@
 
     function renderMembers() {
       const keyword = (document.getElementById('member-search')?.value || '').trim().toLowerCase();
-      const filtered = appData.members.filter(m =>
+      const filtered = getVisibleMembers().filter(m =>
         !keyword ||
         m.name.toLowerCase().includes(keyword) ||
         m.trainer.toLowerCase().includes(keyword) ||
