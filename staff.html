@@ -47,6 +47,42 @@
       background: #cbd5e1;
       border-radius: 9999px;
     }
+    @media (max-width: 640px) {
+      body { font-size: 14px; }
+      header h1 { line-height: 1.25; }
+      #admin-nav-tabs { padding-bottom: 4px; }
+      #admin-nav-tabs .tab-btn { min-height: 44px; white-space: normal; line-height: 1.25; }
+      #workout-rows-body tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 10px;
+        border-bottom: 1px solid #e2e8f0;
+      }
+      #workout-rows-body tr td {
+        display: block;
+        border: 0;
+        width: 100%;
+        padding: 0 !important;
+        text-align: left !important;
+      }
+      #workout-rows-body tr td:nth-child(2),
+      #workout-rows-body tr td:nth-child(6),
+      #workout-rows-body tr td:nth-child(7),
+      #workout-rows-body tr td:nth-child(8),
+      #workout-rows-body tr td:nth-child(9) { grid-column: 1 / -1; }
+      #workout-rows-body tr td.row-num,
+      #workout-rows-body tr td:last-child { display: none; }
+      #workout-rows-body input { min-height: 42px; font-size: 13px; }
+      #workout-rows-body { display: block; }
+      #workout-rows-body tr { display: grid !important; }
+      #workout-rows-body + thead,
+      #workout-rows-body thead,
+      #workout-rows-body ~ thead { display: none; }
+      table:has(#workout-rows-body) thead { display: none; }
+      table:has(#workout-rows-body) { min-width: 0 !important; }
+      .overflow-x-auto table { min-width: 680px; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -609,6 +645,7 @@
                     <th class="py-2.5 px-3 w-24 text-center">횟수 (Reps)</th>
                     <th class="py-2.5 px-3 w-24 text-center">세트 (Set)</th>
                     <th class="py-2.5 px-3 min-w-[220px]">수행 포인트 / 자세 메모</th>
+                    <th class="py-2.5 px-3 min-w-[220px]">종목 영상 · 유튜브</th>
                     <th class="py-2.5 px-2 w-10 text-center">삭제</th>
                   </tr>
                 </thead>
@@ -2655,6 +2692,10 @@
         <td class="py-1.5 px-2"><input type="text" placeholder="15" class="ex-reps w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs text-center outline-none focus:border-[#1e3a5f]" /></td>
         <td class="py-1.5 px-2"><input type="text" placeholder="4" class="ex-sets w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs text-center outline-none focus:border-[#1e3a5f]" /></td>
         <td class="py-1.5 px-2"><input type="text" placeholder="무릎 정렬 유지, 복압 체크" class="ex-note w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2 space-y-1.5">
+          <input type="url" placeholder="유튜브 또는 영상 링크" class="ex-video-url w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" />
+          <input type="file" accept="video/mp4,video/webm,video/quicktime" class="ex-video-file block w-full text-[11px] text-slate-500 file:mr-2 file:px-2.5 file:py-1.5 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 file:text-xs file:font-bold" />
+        </td>
         <td class="py-1.5 px-2 text-center"><button type="button" onclick="removeExerciseRow(this)" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button></td>
       `;
       tbody.appendChild(tr);
@@ -2730,13 +2771,49 @@
       if (!member) return;
 
       const rows = Array.from(document.getElementById('workout-rows-body').children);
-      const exercises = rows.map(tr => ({
+      const exerciseDrafts = rows.map(tr => ({
         name: tr.querySelector('.ex-name').value.trim(),
         weight: tr.querySelector('.ex-weight').value.trim(),
         reps: tr.querySelector('.ex-reps').value.trim(),
         sets: tr.querySelector('.ex-sets').value.trim(),
-        note: tr.querySelector('.ex-note').value.trim()
+        note: tr.querySelector('.ex-note').value.trim(),
+        videoUrl: tr.querySelector('.ex-video-url')?.value.trim() || '',
+        videoFile: tr.querySelector('.ex-video-file')?.files?.[0] || null
       })).filter(ex => ex.name !== '');
+
+      const exercises = [];
+      for (let i = 0; i < exerciseDrafts.length; i++) {
+        const ex = exerciseDrafts[i];
+        let uploadedVideoUrl = ex.videoUrl;
+        if (ex.videoFile) {
+          const logId = 'log_' + Date.now();
+          const safeName = ex.videoFile.name.replace(/[^a-zA-Z0-9가-힣._-]/g, '_');
+          const objectPath = `${memberId}/${logId}/exercise-${i + 1}-${safeName}`;
+          const uploadResponse = await fetch(`${SUPABASE_URL}/storage/v1/object/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`, {
+            method: 'POST',
+            headers: {
+              'apikey': SUPABASE_PUBLISHABLE_KEY,
+              'Authorization': `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
+              'Content-Type': ex.videoFile.type || 'application/octet-stream',
+              'x-upsert': 'true'
+            },
+            body: ex.videoFile
+          });
+          if (!uploadResponse.ok) {
+            showToast(`${ex.name} 종목 영상 업로드에 실패했습니다.`, true);
+          } else {
+            uploadedVideoUrl = `${SUPABASE_URL}/storage/v1/object/public/exercise-videos/${encodeURIComponent(objectPath).replace(/%2F/g, '/')}`;
+          }
+        }
+        exercises.push({
+          name: ex.name,
+          weight: ex.weight,
+          reps: ex.reps,
+          sets: ex.sets,
+          note: ex.note,
+          videoUrl: uploadedVideoUrl
+        });
+      }
 
       if (!exercises.length) {
         showToast('최소 1개 이상의 운동 종목을 입력해 주세요.', true);
@@ -2829,6 +2906,7 @@
             <td class="py-1.5 px-2.5 text-center">${ex.reps || '-'}</td>
             <td class="py-1.5 px-2.5 text-center">${ex.sets ? ex.sets + '세트' : '-'}</td>
             <td class="py-1.5 px-2.5 text-slate-600">${ex.note || '-'}</td>
+            <td class="py-1.5 px-2.5 text-slate-600">${ex.videoUrl ? `<a href="${ex.videoUrl}" target="_blank" class="text-indigo-700 font-bold hover:underline whitespace-nowrap">영상 보기 ↗</a>` : '-'}</td>
           </tr>
         `).join('');
 
@@ -2894,6 +2972,7 @@
                       <th class="py-1.5 px-2.5 text-center w-20">횟수</th>
                       <th class="py-1.5 px-2.5 text-center w-20">세트</th>
                       <th class="py-1.5 px-2.5">수행 포인트</th>
+                      <th class="py-1.5 px-2.5 text-center w-24">영상</th>
                     </tr>
                   </thead>
                   <tbody>${exRows}</tbody>
