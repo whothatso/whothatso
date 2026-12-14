@@ -100,6 +100,10 @@
       }
     }
 
+      if (sharedData) {
+        delete sharedData.evaluations;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedData));
+      }
     async function login(event) {
       event.preventDefault();
       await loadSharedData();

@@ -278,7 +278,7 @@
         <button onclick="switchTab('logs')" id="tab-btn-logs" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
           2. PT 수업 일지 &amp; 영상·대화 기록
         </button>
-        <button onclick="switchTab('eval')" id="tab-btn-eval" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+        <button onclick="switchTab('eval')" id="tab-btn-eval" class="tab-btn hidden px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
           3. 지점장 3단계 운영평가 (일간/주간/월간)
         </button>
         <button onclick="switchTab('report')" id="tab-btn-report" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
@@ -1342,39 +1342,19 @@
           nextDate: '2026-12-15T20:00'
         }
       ],
-      evaluations: [
-        {
-          id: 'ev_301',
-          memberId: 'm_101',
-          trainerName: '이도현 팀장',
-          date: '2026-12-10',
-          stage: 'daily',
-          results: [
-            { area: '진단 및 기록', name: '당일 수업 일지 작성', status: 'Pass', note: '수업 직후 1시간 내 중량 및 무릎 반응 상세 기록 완료' },
-            { area: '설계 및 설득', name: '목적 기반 루틴 설명', status: 'Pass', note: '고관절 가동성과 무릎 통증 연결 고리를 쉬운 비유로 설명' },
-            { area: '신뢰 커뮤니케이션', name: '수업 직후 피드백', status: 'Pass', note: '10회차 변화 칭찬 및 홈케어 미션 전달 완료' }
-          ],
-          memo: '회원의 과거 무릎 통증 이력을 수업 프로그램 설계 이유와 정확히 연결해 설명한 모범 사례입니다. 10회차 중간 리포트 브리핑도 차질 없이 진행 권장.'
-        },
-        {
-          id: 'ev_302',
-          memberId: 'm_102',
-          trainerName: '최서연 트레이너',
-          date: '2026-12-12',
-          stage: 'weekly',
-          results: [
-            { area: '진단 및 기록', name: '주간 컨디션 패턴 파악', status: 'Pass', note: '주중 야근 및 수면 부족 패턴 사전 파악 완료' },
-            { area: '설계 및 설득', name: '차주 강도 및 볼륨 조율', status: 'Pass', note: '피로도 반영해 프리웨이트 대신 머신·코어 회복 루틴으로 유연 조율' },
-            { area: '신뢰 커뮤니케이션', name: '비수업일 밀착 케어', status: 'Pass', note: '금요일 안부 카톡 및 주말 산책 미션 제안 완료' }
-          ],
-          memo: '컨디션이 저하된 회원에게 무리하게 중량을 밀어붙이지 않고 회복 루틴으로 전환하여 회원의 신뢰도가 매우 높음.'
-        }
-      ]
+      evaluations: []
     };
 
     async function persistAppData() {
+    function removeEvaluationsFromSharedData(data) {
+      const sharedData = { ...data };
+      delete sharedData.evaluations;
+      return sharedData;
+    }
+
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        const sharedData = removeEvaluationsFromSharedData(appData);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedData));
         await fetch(`${SUPABASE_URL}/rest/v1/app_state?on_conflict=key`, {
           method: 'POST',
           headers: {
@@ -1400,8 +1380,8 @@
         });
         if (response.ok) {
           const rows = await response.json();
-          if (rows.length && rows[0].value && rows[0].value.members && rows[0].value.logs && rows[0].value.evaluations) {
-            appData = rows[0].value;
+          if (rows.length && rows[0].value && rows[0].value.members && rows[0].value.logs) {
+            appData = { ...removeEvaluationsFromSharedData(rows[0].value), evaluations: [] };
           } else {
             await persistAppData();
           }
@@ -1411,10 +1391,23 @@
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (parsed.members && parsed.logs && parsed.evaluations) appData = parsed;
+          if (parsed.members && parsed.logs) {
+            appData = { ...removeEvaluationsFromSharedData(parsed), evaluations: [] };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(removeEvaluationsFromSharedData(parsed)));
+          }
         }
       }
-      // 기존 데이터에 packages 이력 배열이 없는 경우 자동 보정
+
+      try {
+        const cachedAppData = localStorage.getItem(STORAGE_KEY);
+        if (cachedAppData) {
+          const parsedCache = JSON.parse(cachedAppData);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(removeEvaluationsFromSharedData(parsedCache)));
+        }
+      } catch (error) {
+        console.warn('Local data cache cleanup failed:', error);
+      }
+
       appData.members.forEach(m => {
         if (!Array.isArray(m.packages) || m.packages.length === 0) {
           m.packages = [
@@ -1434,6 +1427,40 @@
     }
 
     function showRoleLogin(role) {
+    async function loadProtectedEvaluations() {
+      if (currentRole !== 'admin') {
+        appData.evaluations = [];
+        return;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('branch_evaluations')
+        .select('evaluation')
+        .order('id', { ascending: false });
+      if (error) throw error;
+      appData.evaluations = data.map(row => row.evaluation);
+    }
+
+    async function saveProtectedEvaluation(evaluation) {
+      if (currentRole !== 'admin') throw new Error('운영평가를 저장할 관리자 권한이 없습니다.');
+      const { error } = await supabaseClient
+        .from('branch_evaluations')
+        .upsert({
+          id: evaluation.id,
+          member_id: evaluation.memberId,
+          evaluation
+        });
+      if (error) throw error;
+    }
+
+    async function replaceProtectedEvaluations(evaluations) {
+      if (currentRole !== 'admin') throw new Error('운영평가를 변경할 관리자 권한이 없습니다.');
+      const { error } = await supabaseClient.rpc('replace_branch_evaluations', {
+        p_evaluations: evaluations
+      });
+      if (error) throw error;
+    }
+
       document.querySelectorAll('.role-tab').forEach(tab => {
         tab.className = 'role-tab py-2 rounded-lg text-xs font-extrabold text-slate-600';
       });
@@ -1523,93 +1550,124 @@
       document.getElementById('trainer-app-modal').classList.add('hidden');
     }
 
+    async function requestTrainerManagement(action, details = {}) {
+      const { data, error } = await supabaseClient.functions.invoke('trainer-management', {
+        body: { action, ...details }
+      });
+      if (error) {
+        let message = error.message || '트레이너 관리 요청을 처리하지 못했습니다.';
+        if (error.context instanceof Response) {
+          const responseBody = await error.context.clone().json().catch(() => null);
+          if (typeof responseBody?.error === 'string') message = responseBody.error;
+        }
+        throw new Error(message);
+      }
+      if (!data || typeof data !== 'object') {
+        throw new Error('트레이너 관리 응답 형식이 올바르지 않습니다.');
+      }
+      if (typeof data.error === 'string') throw new Error(data.error);
+      return data;
+    }
+
+    function escapeTrainerApplicationHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      })[character]);
+    }
+
     async function renderTrainerApplications() {
-      return;
       const container = document.getElementById('trainer-app-list');
+      container.onclick = event => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const button = target.closest('button[data-application-action]');
+        if (!button || !button.dataset.applicationId) return;
+        if (button.dataset.applicationAction === 'approve') {
+          void approveTrainerApplication(button.dataset.applicationId, button.dataset.applicationName || '');
+        } else if (button.dataset.applicationAction === 'reject') {
+          void rejectTrainerApplication(button.dataset.applicationId, button.dataset.applicationName || '');
+        }
+      };
+
+      container.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">신청 내역을 불러오는 중입니다.</p>';
       try {
-        const response = await fetch(`${SUPABASE_URL}/rest/v1/trainer_applications?select=*&order=created_at.desc`, {
-          headers: {
-            apikey: SUPABASE_PUBLISHABLE_KEY,
-            Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`
-          }
-        });
-        if (!response.ok) throw new Error('신청 목록을 불러오지 못했습니다.');
-        const applications = await response.json();
+        const result = await requestTrainerManagement('list-applications');
+        if (!Array.isArray(result.applications)) throw new Error('신청 목록 응답 형식이 올바르지 않습니다.');
+        const applications = result.applications;
         if (!applications.length) {
           container.innerHTML = '<p class="text-sm text-slate-500 text-center py-8">아직 접수된 가입 신청이 없습니다.</p>';
           return;
         }
+        const statusMap = {
+          pending: ['bg-amber-100 text-amber-800', '승인 대기'],
+          approved: ['bg-emerald-100 text-emerald-800', '승인 완료'],
+          rejected: ['bg-rose-100 text-rose-800', '거절']
+        };
         container.innerHTML = applications.map(app => {
-          const statusMap = {
-            pending: ['bg-amber-100 text-amber-800', '승인 대기'],
-            approved: ['bg-emerald-100 text-emerald-800', '승인 완료'],
-            rejected: ['bg-rose-100 text-rose-800', '거절']
-          };
           const badge = statusMap[app.status] || statusMap.pending;
+          const applicationId = escapeTrainerApplicationHtml(app.id);
+          const applicationName = escapeTrainerApplicationHtml(app.name);
+          const name = applicationName || '이름 미입력';
+          const note = app.note
+            ? `<p class="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg px-3 py-2">${escapeTrainerApplicationHtml(app.note)}</p>`
+            : '';
+          const actions = app.status === 'pending' ? `
+            <div class="flex gap-2 shrink-0">
+              <button type="button" data-application-action="approve" data-application-id="${applicationId}" data-application-name="${applicationName}" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">승인</button>
+              <button type="button" data-application-action="reject" data-application-id="${applicationId}" data-application-name="${applicationName}" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">거절</button>
+            </div>
+          ` : '';
           return `
             <article class="border border-slate-200 rounded-xl p-4 mb-3 bg-white">
               <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <strong class="text-base text-slate-900">${app.name}</strong>
+                    <strong class="text-base text-slate-900">${name}</strong>
                     <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${badge[0]}">${badge[1]}</span>
                   </div>
-                  <p class="text-sm text-slate-600 mt-1">연락처: ${app.phone}</p>
-                  <p class="text-sm text-slate-600">센터: ${app.center}</p>
-                  ${app.note ? `<p class="text-xs text-slate-500 mt-2 bg-slate-50 rounded-lg px-3 py-2">${app.note}</p>` : ''}
-                  <p class="text-[11px] text-slate-400 mt-2">신청일시: ${new Date(app.created_at).toLocaleString('ko-KR')}</p>
+                  <p class="text-sm text-slate-600 mt-1">이메일: ${escapeTrainerApplicationHtml(app.email)}</p>
+                  <p class="text-sm text-slate-600">연락처: ${escapeTrainerApplicationHtml(app.phone)}</p>
+                  <p class="text-sm text-slate-600">센터: ${escapeTrainerApplicationHtml(app.center)}</p>
+                  ${note}
+                  <p class="text-[11px] text-slate-400 mt-2">신청일시: ${escapeTrainerApplicationHtml(new Date(app.created_at).toLocaleString('ko-KR'))}</p>
                 </div>
-                ${app.status === 'pending' ? `
-                  <div class="flex gap-2 shrink-0">
-                    <button type="button" onclick="approveTrainerApplication('${app.id}','${app.name.replace(/'/g, "\\'")}','${app.phone.replace(/'/g, "\\'")}','${app.center.replace(/'/g, "\\'")}')" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">승인</button>
-                    <button type="button" onclick="rejectTrainerApplication('${app.id}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold">거절</button>
-                  </div>
-                ` : ''}
+                ${actions}
               </div>
             </article>
           `;
         }).join('');
       } catch (error) {
-        container.innerHTML = `<p class="text-sm text-rose-700 text-center py-8">${error.message}</p>`;
+        container.innerHTML = `<p class="text-sm text-rose-700 text-center py-8">${escapeTrainerApplicationHtml(error.message || '신청 목록을 불러오지 못했습니다.')}</p>`;
       }
     }
 
-    async function updateTrainerApplication(applicationId, status) {
-      return;
-      const response = await fetch(`${SUPABASE_URL}/rest/v1/trainer_applications?id=eq.${encodeURIComponent(applicationId)}`, {
-        method: 'PATCH',
-        headers: {
-          apikey: SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          status,
-          reviewed_at: new Date().toISOString(),
-          reviewed_by: 'eic000123@gmail.com'
-        })
-      });
-      if (!response.ok) throw new Error('신청 상태 변경에 실패했습니다.');
-      await renderTrainerApplications();
-    }
-
-    async function approveTrainerApplication(applicationId, name, phone, center) {
-      return;
+    async function approveTrainerApplication(applicationId, name) {
+      if (currentRole !== 'admin') return;
+      const applicant = name || '선택한 신청자';
+      if (!window.confirm(`${applicant} 신청자를 승인하면 해당 계정에 운영 사이트 접근 권한이 부여됩니다. 계속하시겠습니까?`)) return;
       try {
-        await updateTrainerApplication(applicationId, 'approved');
-        showToast(`${name} 트레이너 가입 신청을 승인했습니다. 계정 개설 시 센터는 ${center}로 지정하세요.`);
+        await requestTrainerManagement('approve-application', { applicationId });
+        showToast(`${applicant} 트레이너 가입 신청을 승인했습니다.`);
+        await renderTrainerApplications();
       } catch (error) {
-        showToast(error.message, true);
+        showToast(error.message || '가입 신청을 승인하지 못했습니다.', true);
       }
     }
 
-    async function rejectTrainerApplication(applicationId) {
-      return;
+    async function rejectTrainerApplication(applicationId, name) {
+      if (currentRole !== 'admin') return;
+      const applicant = name || '선택한 신청자';
+      if (!window.confirm(`${applicant} 트레이너 가입 신청을 거절하시겠습니까?`)) return;
       try {
-        await updateTrainerApplication(applicationId, 'rejected');
+        await requestTrainerManagement('reject-application', { applicationId });
         showToast('가입 신청을 거절했습니다.');
+        await renderTrainerApplications();
       } catch (error) {
-        showToast(error.message, true);
+        showToast(error.message || '가입 신청을 거절하지 못했습니다.', true);
       }
     }
 
@@ -1626,7 +1684,28 @@
       document.getElementById('role-login-overlay').classList.remove('hidden');
     }
 
-    function enterRoleView() {
+    async function enterRoleView() {
+      try {
+        await loadProtectedEvaluations();
+      } catch (error) {
+        currentRole = 'guest';
+        currentTrainerName = '';
+        loggedInMemberId = null;
+        appData.evaluations = [];
+        await supabaseClient.auth.signOut();
+        const errorBox = document.getElementById('role-login-error');
+        errorBox.textContent = `운영평가 권한을 확인하지 못했습니다: ${error.message || '서버 오류'}`;
+        errorBox.classList.remove('hidden');
+        document.getElementById('role-login-overlay').classList.remove('hidden');
+        return;
+      }
+
+      const evaluationTab = document.getElementById('tab-btn-eval');
+      evaluationTab.classList.toggle('hidden', currentRole !== 'admin');
+      if (currentRole !== 'admin') {
+        document.getElementById('tab-eval').classList.add('hidden');
+        switchTab('members');
+      }
       document.getElementById('role-login-overlay').classList.add('hidden');
       refreshAllViews();
       if (currentRole === 'member') {
@@ -1671,6 +1750,10 @@
       };
       window.addEventListener('storage', event => {
         if (event.key === 'trainerApplicationUpdated' && event.newValue) {
+      appData.evaluations = [];
+      document.getElementById('tab-btn-eval').classList.add('hidden');
+      document.getElementById('tab-eval').classList.add('hidden');
+      onEvalMemberChange();
           openApplicationModalOnNotification();
         }
       });
@@ -1690,10 +1773,11 @@
           if (!response.ok) return;
           const rows = await response.json();
           if (!rows.length) return;
-          const sharedData = rows[0].value;
-          if (JSON.stringify(sharedData) !== JSON.stringify(appData)) {
-            appData = sharedData;
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+          const sharedData = removeEvaluationsFromSharedData(rows[0].value);
+          const currentSharedData = removeEvaluationsFromSharedData(appData);
+          if (JSON.stringify(sharedData) !== JSON.stringify(currentSharedData)) {
+            appData = { ...sharedData, evaluations: currentRole === 'admin' ? appData.evaluations : [] };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedData));
             refreshAllViews();
             showToast('다른 기기에서 변경된 PT 운영 데이터가 동기화되었습니다.');
           }
@@ -2884,6 +2968,17 @@
         tr.querySelector('.row-num').textContent = idx + 1;
       });
     }
+      if (currentRole === 'admin') {
+        const { error } = await supabaseClient
+          .from('branch_evaluations')
+          .delete()
+          .eq('member_id', memberId);
+        if (error) {
+          showToast(error.message || '회원 운영평가를 삭제하지 못했습니다.', true);
+          return;
+        }
+      }
+
 
     function onLogMemberChange() {
       const memberId = document.getElementById('log-member-select').value;
@@ -3451,7 +3546,7 @@ ${exLines}
       `).join('');
     }
 
-    function saveEvaluation(e) {
+    async function saveEvaluation(e) {
       e.preventDefault();
       const memberId = document.getElementById('eval-member-select').value;
       const member = appData.members.find(m => m.id === memberId);
@@ -3683,6 +3778,12 @@ ${exLines}
           ? `초기 불편 부위(${member.medicalHistory.split('\n')[0]}) 안정화 및 동작 가동범위·코어 컨트롤 개선`
           : '기본 정렬 및 관절 가동성 안정화 진행 중';
 
+      try {
+        await saveProtectedEvaluation(newEval);
+      } catch (error) {
+        showToast(error.message || '운영평가를 저장하지 못했습니다.', true);
+        return;
+      }
       const exSummary = getExerciseSummary(memberId);
       document.getElementById('rep-perf-change').value = exSummary.length
         ? exSummary.slice(0, 2).map(e => `${e.name} ${e.firstW}kg → ${e.lastW}kg 안정적 수행`).join(', ')
@@ -3879,8 +3980,12 @@ ${comment}`;
         try {
           const parsed = JSON.parse(e.target.result);
           if (parsed.members && parsed.logs && parsed.evaluations) {
-            appData = parsed;
-            persistAppData();
+            const evaluations = currentRole === 'admin' && Array.isArray(parsed.evaluations)
+              ? parsed.evaluations
+              : [];
+            if (currentRole === 'admin') await replaceProtectedEvaluations(evaluations);
+            appData = { ...parsed, evaluations };
+            await persistAppData();
             refreshAllViews();
             showToast('백업 데이터를 성공적으로 불러왔습니다.');
           } else {
