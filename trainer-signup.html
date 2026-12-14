@@ -98,6 +98,21 @@
         }
         document.getElementById('form-box').classList.add('hidden');
         document.getElementById('success-box').classList.remove('hidden');
+        localStorage.setItem('trainerApplicationUpdated', JSON.stringify({
+          id: application.id,
+          name: application.name,
+          status: 'pending',
+          updatedAt: Date.now()
+        }));
+        if ('BroadcastChannel' in window) {
+          const channel = new BroadcastChannel('trainer-applications');
+          channel.postMessage({
+            id: application.id,
+            name: application.name,
+            status: 'pending'
+          });
+          channel.close();
+        }
       } catch (error) {
         errorBox.textContent = error.message || '신청 접수에 실패했습니다.';
         errorBox.classList.remove('hidden');
