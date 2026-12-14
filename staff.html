@@ -13,6 +13,11 @@
       background-color: #f1f5f9;
       color: #0f172a;
     }
+    .member-disclosure > summary { cursor: pointer; list-style: none; }
+    .member-disclosure > summary::-webkit-details-marker { display: none; }
+    .member-disclosure .member-disclosure-open { display: none; }
+    .member-disclosure[open] .member-disclosure-closed { display: none; }
+    .member-disclosure[open] .member-disclosure-open { display: inline; }
     /* 인쇄 전용 스타일 */
     @media print {
       body * {
@@ -1837,10 +1842,16 @@
         `).join('');
 
         return `
-          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <details class="member-disclosure bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <summary class="px-5 py-4 bg-slate-50 flex items-center justify-between gap-3">
+              <span class="px-3 py-1 bg-[#1e3a5f] text-white text-xs font-extrabold rounded-lg">누적 ${log.sessionNum}회차</span>
+              <span class="shrink-0 text-xs font-bold text-[#1e3a5f]">
+                <span class="member-disclosure-closed">펼쳐보기</span>
+                <span class="member-disclosure-open">접기</span>
+              </span>
+            </summary>
+            <div class="px-5 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="px-3 py-1 bg-[#1e3a5f] text-white text-xs font-extrabold rounded-lg">누적 ${log.sessionNum}회차</span>
                 <span class="px-2.5 py-1 bg-blue-50 text-[#1e3a5f] border border-blue-200 text-[11px] font-bold rounded-lg">${roundInfo.badgeText}</span>
                 <span class="text-xs font-bold text-slate-700">${log.date}</span>
               </div>
@@ -1905,7 +1916,7 @@
                 </div>
               </div>
             </div>
-          </div>
+          </details>
         `;
       }).join('') : `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">아직 등록된 수업 일지가 없습니다.</div>`;
 
@@ -1976,9 +1987,16 @@
 
         <!-- 누적 중량 향상 요약 -->
         ${exSummary.length ? `
-          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-            <h3 class="text-sm font-extrabold text-[#1e3a5f] mb-3">나의 수행 능력 향상 기록</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <details class="member-disclosure bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <summary class="px-5 py-4 flex items-center justify-between gap-3">
+              <h3 class="text-sm font-extrabold text-[#1e3a5f]">나의 수행 능력 향상 기록</h3>
+              <span class="shrink-0 text-xs font-bold text-[#1e3a5f]">
+                <span class="member-disclosure-closed">펼쳐보기</span>
+                <span class="member-disclosure-open">접기</span>
+              </span>
+            </summary>
+            <div class="px-5 pb-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               ${exSummary.map(e => `
                 <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
                   <div>
@@ -1990,8 +2008,9 @@
                   </span>
                 </div>
               `).join('')}
+              </div>
             </div>
-          </div>
+          </details>
         ` : ''}
 
         <!-- 회차별 PT 수업 일지 & 영상/녹음 목록 -->

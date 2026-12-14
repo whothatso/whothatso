@@ -8,6 +8,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     body { font-family:'Noto Sans KR',sans-serif; background:#eff6ff; color:#0f172a; }
+    .member-disclosure > summary { cursor: pointer; list-style: none; }
+    .member-disclosure > summary::-webkit-details-marker { display: none; }
+    .member-disclosure .member-disclosure-open { display: none; }
+    .member-disclosure[open] .member-disclosure-closed { display: none; }
+    .member-disclosure[open] .member-disclosure-open { display: inline; }
     @media (max-width: 640px) {
       html { -webkit-text-size-adjust: 100%; }
       body { font-size: 15px; word-break: keep-all; overflow-wrap: break-word; }
@@ -158,15 +163,19 @@
 
       document.getElementById('member-content').innerHTML = memberLogs.length
         ? memberLogs.map(log => `
-          <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div>
-                <span class="text-xs font-extrabold text-[#1e3a5f]">${log.sessionNum}회차</span>
-                <span class="text-xs text-slate-500 ml-2">${log.date}</span>
-              </div>
-              <span class="px-2 py-1 rounded-md text-xs font-bold ${log.condition === '좋음' ? 'bg-emerald-100 text-emerald-800' : log.condition === '피곤' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">${log.condition}</span>
-            </div>
+          <details class="member-disclosure bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <summary class="px-4 py-4 bg-slate-50 flex items-center justify-between gap-3">
+              <span class="text-sm font-extrabold text-[#1e3a5f]">누적 ${log.sessionNum}회차</span>
+              <span class="shrink-0 text-xs font-bold text-[#1e3a5f]">
+                <span class="member-disclosure-closed">펼쳐보기</span>
+                <span class="member-disclosure-open">접기</span>
+              </span>
+            </summary>
             <div class="p-5 space-y-3 text-sm">
+              <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <span class="text-xs text-slate-500">${log.date}</span>
+                <span class="px-2 py-1 rounded-md text-xs font-bold ${log.condition === '좋음' ? 'bg-emerald-100 text-emerald-800' : log.condition === '피곤' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">${log.condition}</span>
+              </div>
               <div class="bg-blue-50 border border-blue-100 rounded-xl p-3"><strong class="text-[#1e3a5f]">오늘의 목표</strong><p class="mt-1 text-slate-700">${log.goal || '-'}</p></div>
               ${(log.exercises || []).length ? `
                 <div class="space-y-3">
@@ -188,7 +197,7 @@
               ${log.mission ? `<div class="bg-sky-50 border border-sky-100 rounded-xl p-3"><strong class="text-sky-800">홈케어 미션</strong><p class="mt-1 text-sky-950">${log.mission}</p></div>` : ''}
               ${log.videoUrl ? `<a href="${log.videoUrl}" target="_blank" class="inline-block px-3 py-2 bg-indigo-600 text-white rounded-lg text-xs font-bold">수업 영상 보기</a>` : ''}
             </div>
-          </article>
+          </details>
         `).join('')
         : '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500">아직 공개된 수업 기록이 없습니다.</div>';
     }
