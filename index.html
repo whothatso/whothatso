@@ -1,0 +1,3342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[바디채널] PT 수업일지</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* 인쇄 전용 스타일 */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 12mm;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+    /* 커스텀 스크롤바 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 알림 토스트 메시지 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-2 opacity-0">
+    <div class="bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 text-sm font-medium border border-slate-700">
+      <span id="toast-icon" class="text-emerald-400 text-base">✓</span>
+      <span id="toast-msg">저장되었습니다.</span>
+    </div>
+  </div>
+
+  <!-- 인쇄 / 미리보기 전용 모달 -->
+  <div id="print-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50 no-print">
+        <h3 class="font-bold text-slate-800 text-base" id="print-modal-title">인쇄 미리보기 (A4 1장 최적화)</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="copyPrintText()" class="px-3.5 py-2 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold rounded-lg text-xs transition">
+            카카오톡 공유 복사
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 bg-[#1e3a5f] hover:bg-slate-800 text-white font-semibold rounded-lg text-xs transition">
+            인쇄하기 (PDF 저장)
+          </button>
+          <button onclick="closePrintModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg text-lg leading-none">
+            ✕
+          </button>
+        </div>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1 bg-white" id="print-area">
+        <!-- 동적으로 인쇄용 HTML 삽입 -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 상단 헤더 -->
+  <header class="bg-[#1e3a5f] text-white shadow-md sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="px-2.5 py-0.5 bg-sky-400/20 text-sky-200 border border-sky-300/30 rounded-md text-xs font-bold tracking-wider">BODY CHANNEL</span>
+            <span class="text-xs text-slate-300">혜화점 표준 운영 시스템 v2.0</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1">
+            [바디채널] PT 수업일지
+          </h1>
+        </div>
+
+        <!-- 듀얼 모드 전환 + 요약 배지 및 데이터 백업 버튼 -->
+        <div class="flex flex-col sm:flex-row items-start sm:items-center gap-2.5">
+          <!-- 상단 듀얼 모드 전환 스위치 -->
+          <div class="inline-flex bg-slate-900/50 p-1 rounded-xl border border-white/20">
+            <button type="button" onclick="switchAppMode('admin')" id="mode-btn-admin" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-white text-[#1e3a5f] shadow">
+              트레이너/지점장 관리 모드
+            </button>
+            <button type="button" onclick="switchAppMode('member')" id="mode-btn-member" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-sky-200 hover:text-white">
+              회원 전용 마이페이지 (회원 뷰)
+            </button>
+          </div>
+
+          <div id="admin-header-tools" class="flex flex-wrap items-center gap-2">
+            <div class="hidden xl:flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl border border-white/15 text-xs">
+              <span class="text-slate-300">회원</span>
+              <strong id="stat-members" class="text-white text-sm font-extrabold">0명</strong>
+              <span class="text-white/30">|</span>
+              <span class="text-slate-300">일지</span>
+              <strong id="stat-logs" class="text-sky-300 text-sm font-extrabold">0건</strong>
+              <span class="text-white/30">|</span>
+              <span class="text-slate-300">Pass율</span>
+              <strong id="stat-pass" class="text-emerald-300 text-sm font-extrabold">0%</strong>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button onclick="exportCSV()" class="px-2.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition shadow-sm">
+                엑셀(CSV)
+              </button>
+              <button onclick="exportJSON()" class="px-2.5 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-semibold transition border border-white/20">
+                백업(JSON)
+              </button>
+              <label class="px-2.5 py-2 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-semibold transition border border-white/20 cursor-pointer">
+                불러오기
+                <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importJSON(event)" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4개 핵심 탭 내비게이션 (관리자 모드 전용) -->
+      <nav id="admin-nav-tabs" class="flex overflow-x-auto gap-1.5 mt-4 pt-3 border-t border-white/15">
+        <button onclick="switchTab('members')" id="tab-btn-members" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition bg-white text-[#1e3a5f] shadow-sm">
+          1. 회원 관리 &amp; 바디 프로필
+        </button>
+        <button onclick="switchTab('logs')" id="tab-btn-logs" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+          2. PT 수업 일지 &amp; 영상·대화 기록
+        </button>
+        <button onclick="switchTab('eval')" id="tab-btn-eval" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+          3. 지점장 3단계 운영평가 (일간/주간/월간)
+        </button>
+        <button onclick="switchTab('report')" id="tab-btn-report" class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-200 hover:bg-white/10">
+          4. 월간 바디 리포트 &amp; 누적 변화
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== [회원 전용 마이페이지 뷰 (MEMBER PORTAL)] ==================== -->
+  <div id="member-portal-view" class="hidden flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 no-print">
+    <!-- 회원 간편 로그인 화면 -->
+    <div id="member-login-box" class="max-w-md mx-auto bg-white rounded-3xl shadow-lg border border-slate-200 p-6 sm:p-8 mt-4">
+      <div class="text-center mb-6">
+        <span class="inline-block px-3 py-1 bg-blue-50 text-[#1e3a5f] text-xs font-extrabold rounded-full mb-2">MEMBER MY PAGE</span>
+        <h2 class="text-2xl font-extrabold text-slate-900">회원 전용 PT 리포트 조회</h2>
+        <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">
+          담당 트레이너가 기록한 나의 운동 일지, 자세 교정 영상,<br>코칭 대화 요약 및 월간 바디 리포트를 확인하세요.
+        </p>
+      </div>
+
+      <form onsubmit="handleMemberLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">회원 성함</label>
+          <input type="text" id="login-member-name" required placeholder="예: 김민지" class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">휴대폰 번호 뒷자리 4자리</label>
+          <input type="password" id="login-member-pin" maxlength="4" required placeholder="예: 1234" class="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm font-bold tracking-widest outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+        </div>
+        <button type="submit" class="w-full py-3.5 bg-[#1e3a5f] hover:bg-slate-800 text-white font-extrabold rounded-xl text-sm transition shadow-md">
+          내 PT 기록 확인하기
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 bg-slate-50 rounded-xl p-3.5 text-xs text-slate-600 space-y-1.5">
+        <p class="font-bold text-slate-800">샘플 계정 빠른 체험:</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="quickMemberLogin('김민지', '1234')" class="px-3 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 rounded-lg font-semibold text-[#1e3a5f] transition">
+            김민지 회원 (1234)
+          </button>
+          <button type="button" onclick="quickMemberLogin('박준호', '5678')" class="px-3 py-1.5 bg-white hover:bg-blue-50 border border-slate-200 rounded-lg font-semibold text-[#1e3a5f] transition">
+            박준호 회원 (5678)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 회원 인증 후 대시보드 -->
+    <div id="member-dashboard-box" class="hidden space-y-6">
+      <!-- 동적으로 회원 전용 리포트 렌더링 -->
+    </div>
+  </div>
+
+  <!-- 메인 콘텐츠 영역 (트레이너/지점장 관리 모드) -->
+  <main id="admin-main-view" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 no-print">
+
+    <!-- ==================== [탭 1: 회원 관리 & 바디 프로필] ==================== -->
+    <section id="tab-members" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 좌측: 신규 회원 등록 및 기존 회원 재등록(회권 누적) 폼 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 h-fit">
+          <!-- 상단 모드 전환 탭: 신규 등록 vs 기존 회원 재등록 -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl mb-4 border border-slate-200">
+            <button type="button" onclick="switchMemberFormMode('new')" id="mform-tab-new" class="py-2 px-3 rounded-lg text-xs font-extrabold transition bg-[#1e3a5f] text-white shadow-xs">
+              + 신규 회원 등록
+            </button>
+            <button type="button" onclick="switchMemberFormMode('renew')" id="mform-tab-renew" class="py-2 px-3 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900">
+              ↻ 기존 회원 재등록 (누적)
+            </button>
+          </div>
+
+          <!-- [모드 A] 신규 회원 등록 및 프로필 수정 폼 -->
+          <div id="member-new-section">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+              <div>
+                <span class="text-[11px] font-extrabold text-[#1e3a5f] bg-blue-50 px-2 py-0.5 rounded">NEW MEMBER PROFILE</span>
+                <h2 id="member-form-title" class="text-lg font-extrabold text-slate-900 mt-1">신규 회원 &amp; 바디 프로필 등록</h2>
+              </div>
+              <button type="button" onclick="resetMemberForm()" id="member-form-reset-btn" class="hidden px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+                신규 등록 전환
+              </button>
+            </div>
+
+            <form id="member-form" onsubmit="saveMember(event)" class="space-y-3.5">
+              <input type="hidden" id="m-id" />
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">회원 성함 *</label>
+                  <input type="text" id="m-name" required placeholder="예: 홍길동" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">담당 트레이너 *</label>
+                  <input type="text" id="m-trainer" required placeholder="예: 이도현 팀장" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">신규 등록 회권 (1회 단위) *</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="adjustFormPackage(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold rounded-xl border border-slate-300 transition shrink-0">-1</button>
+                    <div class="relative flex-1">
+                      <input type="number" id="m-package" min="1" step="1" value="20" required class="w-full px-3 py-2 pr-8 border border-slate-300 rounded-xl text-sm font-extrabold text-center bg-white focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">회</span>
+                    </div>
+                    <button type="button" onclick="adjustFormPackage(1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold rounded-xl border border-slate-300 transition shrink-0">+1</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">연락처 (뒷자리 4자리 로그인용)</label>
+                  <input type="tel" id="m-phone" placeholder="010-1234-5678" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                </div>
+              </div>
+
+              <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-200/80 space-y-2">
+                <label class="block text-xs font-bold text-[#1e3a5f]">프로그램 방향 / 단계 설정 (트레이너 선택 및 직접 수정) *</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select id="m-program-preset" onchange="onProgramPresetChange()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white text-slate-800 outline-none focus:ring-2 focus:ring-[#1e3a5f]">
+                    <option value="1개월 기초·교정">1개월 기초·교정</option>
+                    <option value="2개월 교정·변화" selected>2개월 교정·변화</option>
+                    <option value="3개월 강화·안착">3개월 강화·안착</option>
+                    <option value="4개월 습관 완성">4개월 습관 완성</option>
+                    <option value="통증 케어 & 재활 교정">통증 케어 &amp; 재활 교정</option>
+                    <option value="체형 교정 & 코어 안정화">체형 교정 &amp; 코어 안정화</option>
+                    <option value="집중 다이어트 & 바디프로필">집중 다이어트 &amp; 바디프로필</option>
+                    <option value="근비대 & 퍼포먼스 강화">근비대 &amp; 퍼포먼스 강화</option>
+                    <option value="CUSTOM">✎ 직접 입력 (커스텀)</option>
+                  </select>
+                  <input type="text" id="m-program-label" value="2개월 교정·변화" required placeholder="예: 2개월 교정·변화" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white text-[#1e3a5f] outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">나이</label>
+                  <input type="number" id="m-age" placeholder="31" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">성별</label>
+                  <select id="m-gender" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-[#1e3a5f] outline-none">
+                    <option value="여">여</option>
+                    <option value="남">남</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">측정일</label>
+                  <input type="date" id="m-measure-date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#1e3a5f] outline-none" />
+                </div>
+              </div>
+
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-3">
+                <p class="text-xs font-bold text-[#1e3a5f]">초기 체성분 계측 데이터 (InBody)</p>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">키 (cm)</label>
+                    <input type="number" step="0.1" id="m-height" placeholder="165.0" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">체중 (kg)</label>
+                    <input type="number" step="0.1" id="m-weight" placeholder="58.5" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">골격근량 (kg)</label>
+                    <input type="number" step="0.1" id="m-muscle" placeholder="22.4" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">체지방량 (kg)</label>
+                    <input type="number" step="0.1" id="m-fat-mass" placeholder="16.8" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm outline-none" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">체지방률 (%)</label>
+                    <input type="number" step="0.1" id="m-fat-rate" placeholder="28.7" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-sm outline-none" />
+                  </div>
+                  <div class="flex items-end">
+                    <span class="text-[11px] text-slate-500 pb-2">* 이후 변화 수치는 월간 리포트에서 누적 비교됩니다.</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">과거 통증 이력 (Medical History) *</label>
+                <textarea id="m-medical" rows="3" placeholder="과거 부상, 만성 통증, 수술 및 병력 특이사항을 2줄 이상 상세히 기록해 주세요. (예: 장시간 좌식 업무로 인한 라운드숄더 및 우측 승모근 긴장, 스쿼트 시 좌측 무릎 전면 약한 불편감)" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-[#1e3a5f] outline-none"></textarea>
+              </div>
+
+              <button type="submit" class="w-full py-3 bg-[#1e3a5f] hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition shadow-sm">
+                회원 프로필 저장하기
+              </button>
+            </form>
+          </div>
+
+          <!-- [모드 B] 기존 회원 재등록(회권 누적 추가) 폼 -->
+          <div id="member-renew-section" class="hidden">
+            <div class="pb-3 mb-4 border-b border-slate-200">
+              <span class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">RE-REGISTRATION · CUMULATIVE</span>
+              <h2 class="text-lg font-extrabold text-slate-900 mt-1">기존 회원 재등록 (레슨권 누적 추가)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">기존 수업 일지와 체성분 데이터를 그대로 유지한 채 추가 레슨권을 누적합니다.</p>
+            </div>
+
+            <form id="renewal-form" onsubmit="saveRenewalPackage(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">재등록 대상 회원 선택 *</label>
+                <select id="r-member-select" onchange="onRenewalMemberChange()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold bg-white text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600"></select>
+              </div>
+
+              <!-- 선택 회원의 기존 레슨권 누적 현황 요약 -->
+              <div id="r-current-status-box" class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1.5">
+                <!-- 동적 렌더링 -->
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">추가 등록 회권 (1회 단위) *</label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="adjustRenewalPackage(-1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold rounded-xl border border-slate-300 transition shrink-0">-1</button>
+                    <div class="relative flex-1">
+                      <input type="number" id="r-add-sessions" min="1" step="1" value="20" oninput="updateRenewalPreview()" required class="w-full px-3 py-2 pr-8 border border-slate-300 rounded-xl text-sm font-extrabold text-center bg-white focus:ring-2 focus:ring-emerald-600 outline-none" />
+                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">회</span>
+                    </div>
+                    <button type="button" onclick="adjustRenewalPackage(1)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold rounded-xl border border-slate-300 transition shrink-0">+1</button>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">재등록 일자 *</label>
+                  <input type="date" id="r-date" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-emerald-600" />
+                </div>
+              </div>
+
+              <div class="bg-blue-50/60 p-3 rounded-xl border border-blue-200/80 space-y-2">
+                <label class="block text-xs font-bold text-[#1e3a5f]">재등록 프로그램 방향 / 다음 목표 단계 설정 *</label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select id="r-program-preset" onchange="onRenewalPresetChange()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white text-slate-800 outline-none focus:ring-2 focus:ring-[#1e3a5f]">
+                    <option value="2개월 교정·변화">2개월 교정·변화</option>
+                    <option value="3개월 강화·안착">3개월 강화·안착</option>
+                    <option value="4개월 습관 완성" selected>4개월 습관 완성</option>
+                    <option value="통증 케어 & 재활 교정">통증 케어 &amp; 재활 교정</option>
+                    <option value="체형 교정 & 코어 안정화">체형 교정 &amp; 코어 안정화</option>
+                    <option value="집중 다이어트 & 바디프로필">집중 다이어트 &amp; 바디프로필</option>
+                    <option value="근비대 & 퍼포먼스 강화">근비대 &amp; 퍼포먼스 강화</option>
+                    <option value="CUSTOM">✎ 직접 입력 (커스텀)</option>
+                  </select>
+                  <input type="text" id="r-program-label" value="4개월 습관 완성" required placeholder="예: 4개월 습관 완성" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold bg-white text-[#1e3a5f] outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+                </div>
+              </div>
+
+              <!-- 선택 사항: 재등록 시점 현재 체성분 갱신 -->
+              <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <p class="text-xs font-bold text-slate-800">재등록 시점 현재 체성분 갱신 (선택 입력)</p>
+                  <span class="text-[11px] text-slate-400">초기 수치는 보존됩니다</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">현재 체중 (kg)</label>
+                    <input type="number" step="0.1" id="r-cur-weight" placeholder="유지" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">현재 골격근 (kg)</label>
+                    <input type="number" step="0.1" id="r-cur-muscle" placeholder="유지" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-600 mb-1">현재 체지방 (%)</label>
+                    <input type="number" step="0.1" id="r-cur-fat" placeholder="유지" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">재등록 사유 및 다음 목표 메모</label>
+                <input type="text" id="r-memo" placeholder="예: 1차 30회 종료 후 허리 통증 완화 만족, 체지방 감량 및 근비대 목표로 20회 재등록" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-600" />
+              </div>
+
+              <!-- 실시간 누적 계산 결과 안내 -->
+              <div id="r-preview-banner" class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-950 font-bold">
+                <!-- 동적 미리보기 -->
+              </div>
+
+              <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-xl text-sm transition shadow-sm">
+                ↻ 재등록 회권 누적 저장하기
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- 우측: 등록 회원 목록 및 진행 단계 카드 -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-extrabold text-slate-900">담당 회원 현황 및 누적 회권 진행 단계</h2>
+              <p class="text-xs text-slate-500">신규 등록부터 재등록 차수별 누적 회권과 수업 이력이 하나로 통합 관리됩니다.</p>
+            </div>
+            <input type="text" id="member-search" oninput="renderMembers()" placeholder="회원명 또는 트레이너 검색..." class="px-3.5 py-2 border border-slate-300 rounded-xl text-sm w-full sm:w-56 outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+          </div>
+
+          <div id="member-list-container" class="space-y-4">
+            <!-- 회원 카드 동적 렌더링 -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== [탭 2: PT 수업 일지 & 회원 피드백] ==================== -->
+    <section id="tab-logs" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold text-[#1e3a5f] bg-blue-50 px-2.5 py-1 rounded-md">1단계 전략 · 납득과 확신 (전문성의 언어화)</span>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1.5">[바디채널] PT 수업 일지 &amp; 회원 피드백 작성</h2>
+          </div>
+          <div class="text-xs text-slate-500 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200">
+            수업 종료 후 24시간 내 기록 완료 시 일간 평가 <strong>Pass</strong> 기준 충족
+          </div>
+        </div>
+
+        <form id="log-form" onsubmit="saveWorkoutLog(event)" class="space-y-6">
+          <!-- 상단 선택 영역 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">대상 회원 선택 *</label>
+              <select id="log-member-select" onchange="onLogMemberChange()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 outline-none focus:ring-2 focus:ring-[#1e3a5f]"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">수업 일자 *</label>
+              <input type="date" id="log-date" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">누적 진행 회차 *</label>
+              <div class="flex items-center gap-2">
+                <input type="number" id="log-session-num" min="1" value="1" oninput="updateLogRoundHint()" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-bold text-center outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+                <span id="log-package-total" class="text-xs font-bold text-slate-500 whitespace-nowrap">/ 20회</span>
+              </div>
+              <p id="log-round-hint" class="text-[11px] font-bold text-emerald-700 mt-1"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">당일 회원 컨디션 *</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="log-condition" value="좋음" checked class="peer hidden" />
+                  <span class="block text-center py-2 px-1 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">좋음</span>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="log-condition" value="보통" class="peer hidden" />
+                  <span class="block text-center py-2 px-1 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">보통</span>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="log-condition" value="피곤" class="peer hidden" />
+                  <span class="block text-center py-2 px-1 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 transition">피곤</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 선택 회원의 과거 통증 이력 알림 바 & 프로그램 방향 빠른 변경 -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div id="log-medical-banner" class="lg:col-span-7 bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-3">
+              <span class="px-2 py-0.5 bg-amber-500 text-white text-[11px] font-extrabold rounded mt-0.5 shrink-0">통증 이력</span>
+              <p id="log-medical-text" class="text-xs text-amber-950 leading-relaxed font-medium">회원을 선택하면 과거 부상 및 통증 이력이 표시됩니다.</p>
+            </div>
+            <div class="lg:col-span-5 bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-extrabold text-[#1e3a5f]">현재 프로그램 단계 (트레이너 변경 가능)</span>
+                <button type="button" onclick="saveLogMemberProgramLabel()" class="px-2.5 py-0.5 bg-[#1e3a5f] hover:bg-slate-800 text-white text-[11px] font-bold rounded-md transition">단계 저장</button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <select id="log-program-preset" onchange="onLogProgramPresetChange()" class="px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs font-bold text-slate-800 outline-none">
+                  <option value="1개월 기초·교정">1개월 기초·교정</option>
+                  <option value="2개월 교정·변화">2개월 교정·변화</option>
+                  <option value="3개월 강화·안착">3개월 강화·안착</option>
+                  <option value="4개월 습관 완성">4개월 습관 완성</option>
+                  <option value="통증 케어 & 재활 교정">통증 케어 &amp; 재활 교정</option>
+                  <option value="체형 교정 & 코어 안정화">체형 교정 &amp; 코어 안정화</option>
+                  <option value="집중 다이어트 & 바디프로필">집중 다이어트 &amp; 바디프로필</option>
+                  <option value="근비대 & 퍼포먼스 강화">근비대 &amp; 퍼포먼스 강화</option>
+                  <option value="CUSTOM">✎ 직접 입력</option>
+                </select>
+                <input type="text" id="log-program-label" placeholder="직접 입력..." class="px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs font-bold text-[#1e3a5f] outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 1. 오늘의 수업 목표 및 프로그램 준비 이유 -->
+          <div class="space-y-3">
+            <h3 class="text-base font-extrabold text-[#1e3a5f] border-l-4 border-[#1e3a5f] pl-2.5">1. 오늘의 수업 목표 및 프로그램 준비 이유</h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">오늘의 핵심 목표 *</label>
+                <input type="text" id="log-goal" required placeholder="예: 흉추 가동성 확보 및 하체 후면(둔근·햄스트링) 활성화를 통한 무릎 부담 감소" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">프로그램 준비 이유 (회원 눈높이로 쉬운 언어 설명) *</label>
+                <input type="text" id="log-reason" required placeholder="예: 지난 수업 스쿼트 시 좌측 무릎 앞쪽 긴장감이 있어 고관절 접힘 패턴을 먼저 익히기 위해 구성" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 당일 운동 수행 기록 (Workout Log) -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base font-extrabold text-[#1e3a5f] border-l-4 border-[#1e3a5f] pl-2.5">2. 당일 운동 수행 기록 (Workout Log)</h3>
+              <button type="button" onclick="addExerciseRow()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg transition">
+                + 종목 추가
+              </button>
+            </div>
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-[#1e3a5f] text-white text-xs">
+                  <tr>
+                    <th class="py-2.5 px-3 text-center w-12">순서</th>
+                    <th class="py-2.5 px-3 min-w-[180px]">운동 종목 (타깃 부위)</th>
+                    <th class="py-2.5 px-3 w-24 text-center">무게 (kg)</th>
+                    <th class="py-2.5 px-3 w-24 text-center">횟수 (Reps)</th>
+                    <th class="py-2.5 px-3 w-24 text-center">세트 (Set)</th>
+                    <th class="py-2.5 px-3 min-w-[220px]">수행 포인트 / 자세 메모</th>
+                    <th class="py-2.5 px-2 w-10 text-center">삭제</th>
+                  </tr>
+                </thead>
+                <tbody id="workout-rows-body" class="divide-y divide-slate-200 bg-white">
+                  <!-- 기본 6행 동적 생성 -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2-1. [NEW] 수업 자세 영상 업로드 & 타임스탬프 메모 -->
+          <div class="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-extrabold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded">NEW · 자세 교정 피드백</span>
+                <h3 class="text-base font-extrabold text-[#1e3a5f] mt-1">수업 자세 영상 업로드 &amp; 핵심 구간 메모</h3>
+              </div>
+              <span class="text-[11px] text-slate-500">업로드된 영상은 브라우저 IndexedDB에 저장되어 회원 마이페이지에서 즉시 재생됩니다.</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+                <label class="block text-xs font-bold text-slate-700">① 영상 파일 직접 업로드 (MP4, MOV, WebM)</label>
+                <input type="file" id="log-video-file" accept="video/mp4,video/quicktime,video/webm,video/*" onchange="handleVideoFileSelect(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#1e3a5f] file:text-white hover:file:bg-slate-800 cursor-pointer" />
+                <div id="log-video-preview-wrap" class="hidden pt-2">
+                  <video id="log-video-preview" controls class="w-full max-h-48 rounded-lg bg-black"></video>
+                  <button type="button" onclick="clearSelectedVideo()" class="mt-1.5 text-[11px] text-rose-600 font-bold hover:underline">선택한 영상 제거</button>
+                </div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">② 또는 유튜브 일부 공개(Unlisted) 링크 입력</label>
+                  <input type="url" id="log-video-url" placeholder="https://www.youtube.com/watch?v=... 또는 https://youtu.be/..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">핵심 구간 타임스탬프 &amp; 자세 포인트 메모</label>
+                  <textarea id="log-video-memo" rows="2" placeholder="예: 00:12 스쿼트 하강 시 무릎 정렬 및 고관절 힌지 각도 체크 / 00:28 호흡 복압 유지 구간" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-[#1e3a5f]"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2-2. [NEW] 수업 코칭 녹음 & 실시간 음성-텍스트 변환(STT) -->
+          <div class="space-y-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-200/80">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="text-[11px] font-extrabold text-rose-700 bg-rose-100 px-2 py-0.5 rounded">NEW · 실시간 음성 코칭 기록</span>
+                <h3 class="text-base font-extrabold text-[#1e3a5f] mt-1">수업 코칭 녹음 &amp; 대화 텍스트 변환 (STT)</h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" onclick="startCoachingRecording()" id="btn-rec-start" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition flex items-center gap-1.5 shadow-sm">
+                  <span class="w-2 h-2 rounded-full bg-white"></span> 녹음 및 실시간 변환 시작
+                </button>
+                <button type="button" onclick="stopCoachingRecording()" id="btn-rec-stop" disabled class="px-3 py-1.5 bg-slate-300 text-slate-500 text-xs font-bold rounded-lg transition cursor-not-allowed">
+                  녹음 종료
+                </button>
+                <button type="button" onclick="simulateSampleCoachingSTT()" class="px-3 py-1.5 bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-300 text-xs font-bold rounded-lg transition">
+                  샘플 코칭 대화 녹음/변환 테스트
+                </button>
+              </div>
+            </div>
+
+            <!-- 녹음 상태 표시 및 오디오 플레이어 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-3.5 py-2.5 rounded-xl border border-indigo-100">
+              <div class="flex items-center gap-2 text-xs">
+                <span id="rec-status-dot" class="w-2.5 h-2.5 rounded-full bg-slate-300"></span>
+                <span id="rec-status-text" class="font-bold text-slate-600">대기 중 (마이크 녹음 또는 샘플 테스트 버튼을 눌러주세요)</span>
+                <span id="rec-timer" class="font-mono font-extrabold text-rose-600 hidden">00:00</span>
+              </div>
+              <div id="rec-audio-player-wrap" class="hidden flex items-center gap-2">
+                <span class="text-[11px] font-bold text-slate-500">녹음된 코칭 음성:</span>
+                <audio id="rec-audio-player" controls class="h-8 max-w-[240px]"></audio>
+              </div>
+            </div>
+
+            <!-- 실시간 변환된 대화록 텍스트 박스 -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-bold text-slate-700">변환된 코칭 대화록 (직접 수정 가능)</label>
+                <button type="button" onclick="applyTranscriptToFeedback()" class="px-3 py-1 bg-[#1e3a5f] hover:bg-slate-800 text-white text-[11px] font-bold rounded-lg transition shadow-sm">
+                  ↓ 대화 핵심 요약 반영 (하단 피드백 자동 채우기)
+                </button>
+              </div>
+              <textarea id="log-transcript" rows="3" placeholder="수업 중 트레이너가 설명한 자세 피드백과 홈케어 조언이 한국어 텍스트로 자동 기록됩니다. 직접 입력하거나 [샘플 코칭 대화 녹음/변환 테스트] 버튼을 눌러보세요." class="w-full px-3.5 py-2.5 bg-white border border-indigo-200 rounded-xl text-xs leading-relaxed outline-none focus:ring-2 focus:ring-[#1e3a5f]"></textarea>
+            </div>
+          </div>
+
+          <!-- 3. 수업 후 회원 맞춤 피드백 & 홈케어 처방 -->
+          <div class="space-y-3">
+            <h3 class="text-base font-extrabold text-[#1e3a5f] border-l-4 border-[#1e3a5f] pl-2.5">3. 수업 후 회원 맞춤 피드백 &amp; 홈케어 처방</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div class="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200">
+                <label class="block text-xs font-extrabold text-emerald-900 mb-1">오늘 잘하신 점 (Good) *</label>
+                <textarea id="log-good" rows="3" required placeholder="예: 코어 복압 유지가 지난주보다 훨씬 안정적이었고, 호흡 타이밍을 끝까지 잘 지켜내셨습니다." class="w-full px-3 py-2 bg-white border border-emerald-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-emerald-600"></textarea>
+              </div>
+              <div class="bg-amber-50/60 p-3.5 rounded-xl border border-amber-200">
+                <label class="block text-xs font-extrabold text-amber-900 mb-1">보완할 동작 / 주의점 (Check)</label>
+                <textarea id="log-check" rows="3" placeholder="예: 런지 하강 시 골반이 우측으로 살짝 빠지는 경향이 있어 발바닥 삼각지지 감각에 집중 필요" class="w-full px-3 py-2 bg-white border border-amber-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-amber-500"></textarea>
+              </div>
+              <div class="bg-sky-50/60 p-3.5 rounded-xl border border-sky-200">
+                <label class="block text-xs font-extrabold text-sky-900 mb-1">추천 스트레칭 &amp; 홈케어 (Mission)</label>
+                <textarea id="log-mission" rows="3" placeholder="예: 고관절 앞쪽이 뻣뻣할 때 잠들기 전 장요근 런지 스트레칭 좌우 1분씩 진행하기" class="w-full px-3 py-2 bg-white border border-sky-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-600"></textarea>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+              <div class="flex items-center gap-3">
+                <label class="text-xs font-bold text-slate-700 whitespace-nowrap">다음 수업 예정일시:</label>
+                <input type="datetime-local" id="log-next-date" class="px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]" />
+              </div>
+              <button type="submit" class="px-6 py-3 bg-[#1e3a5f] hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition shadow-md">
+                수업 일지 누적 저장하기
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- 하단: 누적 수업 일지 타임라인 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-4 border-b border-slate-200">
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">선택 회원 누적 수업 일지 타임라인</h3>
+            <p class="text-xs text-slate-500">과거 회차별 수업 기록을 펼쳐보고 카카오톡 공유 또는 A4 1장 인쇄를 실행할 수 있습니다.</p>
+          </div>
+          <span id="log-timeline-count" class="text-xs font-bold text-[#1e3a5f] bg-slate-100 px-3 py-1.5 rounded-lg">총 0회 기록됨</span>
+        </div>
+        <div id="log-timeline-container" class="space-y-3">
+          <!-- 동적 타임라인 카드 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== [탭 3: 지점장 3단계 운영평가] ==================== -->
+    <section id="tab-eval" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md">지점장 품질 관리 &amp; 현장 코칭 시스템</span>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1.5">지점장 3단계 운영평가 체크리스트 (일간 / 주간 / 월간)</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">점검 대상 회원</label>
+              <select id="eval-member-select" onchange="onEvalMemberChange()" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold bg-white outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">담당 트레이너</label>
+              <input type="text" id="eval-trainer-name" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold bg-slate-50 outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 mb-1">점검 기준일</label>
+              <input type="date" id="eval-date" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm bg-white outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 대조용 상단 요약 패널: 과거 통증 이력 + 최근 수업 일지 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-extrabold text-amber-900">① 회원 기본 정보 &amp; 과거 통증 이력 (대조용)</span>
+              <span id="eval-member-spec" class="text-[11px] font-semibold text-amber-800"></span>
+            </div>
+            <p id="eval-medical-summary" class="text-xs text-amber-950 leading-relaxed"></p>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-extrabold text-[#1e3a5f]">② 최근 수업 일지 기록 요약 (대조용)</span>
+              <span id="eval-recent-log-date" class="text-[11px] font-semibold text-slate-500"></span>
+            </div>
+            <p id="eval-recent-log-summary" class="text-xs text-slate-700 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- 평가 단계 선택 서브 탭 -->
+        <div class="flex flex-wrap gap-2 mb-5">
+          <button type="button" onclick="switchEvalStage('daily')" id="eval-stage-daily" class="eval-stage-btn px-4 py-2.5 rounded-xl text-sm font-bold border-2 border-[#1e3a5f] bg-[#1e3a5f] text-white transition">
+            1단계. 일간운영평가 (납득과 확신)
+          </button>
+          <button type="button" onclick="switchEvalStage('weekly')" id="eval-stage-weekly" class="eval-stage-btn px-4 py-2.5 rounded-xl text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition">
+            2단계. 주간운영평가 (습관화 설계)
+          </button>
+          <button type="button" onclick="switchEvalStage('monthly')" id="eval-stage-monthly" class="eval-stage-btn px-4 py-2.5 rounded-xl text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition">
+            3단계. 월간운영평가 (가치 증명)
+          </button>
+        </div>
+
+        <!-- 평가 항목 테이블 -->
+        <form id="eval-form" onsubmit="saveEvaluation(event)" class="space-y-4">
+          <div id="eval-stage-desc" class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 text-xs text-slate-700 leading-relaxed">
+            <!-- 단계 설명 동적 삽입 -->
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-[#1e3a5f] text-white text-xs">
+                <tr>
+                  <th class="py-3 px-3.5 w-32">평가 영역</th>
+                  <th class="py-3 px-3.5 w-44">핵심 실행 항목</th>
+                  <th class="py-3 px-3.5">통과 기준 (Pass 조건)</th>
+                  <th class="py-3 px-3.5 w-36 text-center">점검 결과</th>
+                  <th class="py-3 px-3.5 w-56">항목별 비고 / 메모</th>
+                </tr>
+              </thead>
+              <tbody id="eval-items-body" class="divide-y divide-slate-200 bg-white">
+                <!-- 동적 평가 항목 3행 -->
+              </tbody>
+            </table>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1.5">지점장 현장 코칭 메모 (트레이너 피드백 및 지도 사항)</label>
+            <textarea id="eval-coaching-memo" rows="3" placeholder="예: 해부학 용어 대신 회원 일상 업무와 연결해 루틴 목적을 설명한 점이 우수함. 다음 수업 시 비수업일 스트레칭 미션 이행 여부도 함께 체크할 것." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#1e3a5f]"></textarea>
+          </div>
+
+          <div class="flex justify-end gap-2">
+            <button type="submit" class="px-6 py-3 bg-[#1e3a5f] hover:bg-slate-800 text-white font-bold rounded-xl text-sm transition shadow-md">
+              운영평가 결과 저장하기
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 누적 운영평가 이력 -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+          <div>
+            <h3 class="text-lg font-extrabold text-slate-900">누적 운영평가 점검 이력</h3>
+            <p class="text-xs text-slate-500">지점장이 점검한 일간·주간·월간 평가 기록과 코칭 메모가 누적됩니다.</p>
+          </div>
+          <span id="eval-history-count" class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">총 0건</span>
+        </div>
+        <div id="eval-history-container" class="space-y-3">
+          <!-- 동적 평가 이력 카드 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== [탭 4: 월간 바디 리포트 & 누적 변화] ==================== -->
+    <section id="tab-report" class="tab-panel hidden space-y-6">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 mb-6 border-b border-slate-200">
+          <div>
+            <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md">3단계 전략 · 가치 증명 (자연스러운 설득)</span>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1.5">월간 바디 리포트 생성기 &amp; 누적 데이터 비교</h2>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-slate-600">회원 선택:</label>
+            <select id="report-member-select" onchange="onReportMemberChange()" class="px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-bold bg-white outline-none focus:ring-2 focus:ring-[#1e3a5f]"></select>
+          </div>
+        </div>
+
+        <!-- 현재 체성분 업데이트 및 초기 vs 현재 비교 카드 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+          <div class="lg:col-span-5 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-[#1e3a5f]">현재(재측정) 체성분 입력</h3>
+              <span class="text-[11px] text-slate-500">입력 시 변화량이 자동 계산됩니다</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">현재 체중 (kg)</label>
+                <input type="number" step="0.1" id="rep-cur-weight" oninput="updateReportComparison()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">현재 골격근량 (kg)</label>
+                <input type="number" step="0.1" id="rep-cur-muscle" oninput="updateReportComparison()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">현재 체지방률 (%)</label>
+                <input type="number" step="0.1" id="rep-cur-fat" oninput="updateReportComparison()" class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold outline-none" />
+              </div>
+            </div>
+            <button type="button" onclick="saveCurrentInbody()" class="w-full py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-lg transition">
+              현재 체성분 수치 회원 프로필에 반영
+            </button>
+          </div>
+
+          <!-- 초기 vs 현재 비교 요약 카드 3종 -->
+          <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3" id="report-comparison-cards">
+            <!-- 동적 비교 카드 -->
+          </div>
+        </div>
+
+        <!-- 주요 운동 중량 변화 추이 자동 요약 -->
+        <div class="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <h3 class="text-sm font-extrabold text-[#1e3a5f] mb-2.5">누적 수업일지 기반 주요 운동 수행 변화 자동 분석</h3>
+          <div id="report-exercise-progress" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            <!-- 동적 운동 중량 비교 배지 -->
+          </div>
+        </div>
+
+        <!-- [월간 바디 리포트] 표준 템플릿 입력 및 출력 -->
+        <div class="border-2 border-[#1e3a5f]/20 rounded-2xl p-5 bg-white space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200">
+            <div>
+              <h3 class="text-lg font-extrabold text-[#1e3a5f]" id="rep-doc-heading">[월간 바디 리포트] 회원님</h3>
+              <p class="text-xs text-slate-500">아래 내용을 수정한 뒤 카카오톡 전송용으로 복사하거나 A4 인쇄물로 출력하세요.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="autoFillReportDraft()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition">
+                누적 데이터 자동 채우기
+              </button>
+              <button type="button" onclick="copyReportKakao()" class="px-4 py-2 bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold rounded-xl text-xs transition shadow-sm">
+                카카오톡 전송용 복사
+              </button>
+              <button type="button" onclick="openReportPrintModal()" class="px-4 py-2 bg-[#1e3a5f] hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition shadow-sm">
+                리포트 인쇄 (미리보기)
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">리포트 제목 / 월</label>
+              <input type="text" id="rep-title" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">진행 기간 및 총 회차</label>
+              <input type="text" id="rep-period" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <h4 class="text-xs font-extrabold text-[#1e3a5f]">1. 한 달간의 핵심 변화 (객관적 데이터)</h4>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">체성분 변화</label>
+                <input type="text" id="rep-body-change" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">체형 및 통증 개선</label>
+                <input type="text" id="rep-posture-change" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">수행 능력 향상</label>
+                <input type="text" id="rep-perf-change" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none" />
+              </div>
+            </div>
+
+            <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+              <h4 class="text-xs font-extrabold text-[#1e3a5f]">2. 일상 습관 및 컨디션 리뷰</h4>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">잘 지켜진 점</label>
+                <textarea id="rep-habit-good" rows="2" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none"></textarea>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">보완할 점</label>
+                <textarea id="rep-habit-check" rows="2" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs outline-none"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-3 bg-blue-50/50 p-4 rounded-xl border border-blue-200">
+              <h4 class="text-xs font-extrabold text-[#1e3a5f]">3. 다음 달 핵심 목표 및 로드맵</h4>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">집중 과제</label>
+                <input type="text" id="rep-next-task" class="w-full px-3 py-2 bg-white border border-blue-200 rounded-lg text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">프로그램 방향</label>
+                <input type="text" id="rep-next-program" class="w-full px-3 py-2 bg-white border border-blue-200 rounded-lg text-xs outline-none" />
+              </div>
+            </div>
+
+            <div class="space-y-2 bg-emerald-50/50 p-4 rounded-xl border border-emerald-200">
+              <h4 class="text-xs font-extrabold text-emerald-900">4. 트레이너 한마디 (브리핑 마무리 메시지)</h4>
+              <textarea id="rep-trainer-comment" rows="4" class="w-full px-3 py-2 bg-white border border-emerald-200 rounded-lg text-xs leading-relaxed outline-none"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==================== IndexedDB (대용량 수업 영상 & 녹음 오디오 영구 저장) ====================
+    const DB_NAME = 'BodyChannelMediaDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'mediaFiles';
+
+    function openMediaDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function saveMediaBlob(id, blob, meta = {}) {
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put({ id, blob, meta, savedAt: Date.now() });
+        tx.oncomplete = () => resolve(id);
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function getMediaBlob(id) {
+      if (!id) return null;
+      const db = await openMediaDB();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get(id);
+        req.onsuccess = () => resolve(req.result ? req.result.blob : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    // ==================== 로컬스토리지 영구 저장 및 초기 샘플 데이터 ====================
+    const STORAGE_KEY = 'bodychannel_pt_system_v2';
+    let currentPrintPlainText = '';
+    let currentEvalStage = 'daily';
+    let currentAppMode = 'admin';
+    let loggedInMemberId = null;
+
+    // 영상 및 녹음 임시 상태
+    let pendingVideoFile = null;
+    let pendingAudioBlob = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let speechRecognition = null;
+    let isRecording = false;
+    let recInterval = null;
+    let recSeconds = 0;
+    let pendingDeleteMemberId = null;
+
+    const EVAL_DEFINITIONS = {
+      daily: {
+        title: '1단계. 일간운영평가 (납득과 확신 — 전문성의 언어화)',
+        desc: '단순 카운팅 PT를 방지하고 매 수업마다 회원이 납득할 수 있는 근거를 설명·기록하여 신뢰를 쌓는 일간 점검 기준입니다.',
+        items: [
+          {
+            area: '진단 및 기록',
+            name: '당일 수업 일지 작성',
+            criteria: '수업 종료 후 24시간 내 수행 중량·통증 반응·자세 특이사항·회원 피드백 기록 완료 (작성률 90% 이상)'
+          },
+          {
+            area: '설계 및 설득',
+            name: '목적 기반 루틴 설명',
+            criteria: '수업 시작 전 1분 내외로 오늘 운동의 목적과 생활 속 연결 고리를 비전공자 언어로 설명'
+          },
+          {
+            area: '신뢰 커뮤니케이션',
+            name: '수업 직후 피드백',
+            criteria: '수업 종료 시 당일 잘한 점 1가지 칭찬 및 관절 불편감·근육통 예상 부위 안내'
+          }
+        ]
+      },
+      weekly: {
+        title: '2단계. 주간운영평가 (습관화 설계 — 일상 속 파트너)',
+        desc: '50분 수업을 넘어 회원의 주간 식단·수면·피로도를 관리하며 대체 불가능한 건강 파트너로 자리 잡기 위한 주간 점검 기준입니다.',
+        items: [
+          {
+            area: '진단 및 기록',
+            name: '주간 컨디션 패턴 파악',
+            criteria: '담당 회원의 주간 식단·수면·스트레스·업무 피로도 특이사항을 주 1회 이상 확인 및 메모'
+          },
+          {
+            area: '설계 및 설득',
+            name: '차주 강도 및 볼륨 조율',
+            criteria: '금주 피로도와 회복 속도를 반영하여 차주 운동 강도·볼륨 조정안 도출 및 회원 안내'
+          },
+          {
+            area: '신뢰 커뮤니케이션',
+            name: '비수업일 밀착 케어',
+            criteria: '주 1회 이상 비수업일 안부 연락 및 일상에서 바로 실천 가능한 작은 미션 1가지 제안'
+          }
+        ]
+      },
+      monthly: {
+        title: '3단계. 월간운영평가 (가치 증명 — 자연스러운 설득)',
+        desc: '불안감 자극 영업 대신 누적 데이터와 월간 바디 리포트 브리핑을 통해 회원이 스스로 연장(재등록)을 결론 내리게 만드는 월간 점검 기준입니다.',
+        items: [
+          {
+            area: '진단 및 기록',
+            name: '월간 종합 리포트 작성',
+            criteria: '체성분·체형·통증 개선·수행 능력 변화를 포함한 월간 바디 리포트 작성 및 전달 (대상 회원 100%)'
+          },
+          {
+            area: '설계 및 설득',
+            name: '차월 목표 및 로드맵 재설계',
+            criteria: '누적 데이터와 생활 패턴 리뷰를 바탕으로 다음 달 집중 과제 및 프로그램 방향 수립'
+          },
+          {
+            area: '신뢰 커뮤니케이션',
+            name: '가치 증명 브리핑',
+            criteria: '리포트 전달 시 5분 내외 대면 브리핑 진행 및 압박 없는 자연스러운 연장 스케줄 안내'
+          }
+        ]
+      }
+    };
+
+    let appData = {
+      members: [
+        {
+          id: 'm_101',
+          name: '김민지',
+          trainer: '이도현 팀장',
+          packageCount: 20,
+          programLabel: '2개월 교정·변화',
+          packages: [
+            {
+              id: 'pkg_101_1',
+              roundLabel: '신규 등록',
+              sessions: 20,
+              programLabel: '2개월 교정·변화',
+              date: '2026-11-10',
+              memo: '라운드숄더 및 무릎 통증 케어 중심 시작'
+            }
+          ],
+          phone: '010-1234-1234',
+          age: 31,
+          gender: '여',
+          measureDate: '2026-11-10',
+          height: 164.5,
+          weight: 59.8,
+          muscle: 21.8,
+          fatMass: 18.6,
+          fatRate: 31.1,
+          currentWeight: 57.6,
+          currentMuscle: 22.5,
+          currentFatRate: 28.4,
+          medicalHistory: '사무직 장시간 좌식 근무로 인한 라운드숄더 및 우측 상부 승모근 만성 긴장.\n깊은 스쿼트 하강 시 좌측 무릎 전면 약한 압박감 있음(병원 진료 이상 없음, 고관절 가동성 제한 동반).'
+        },
+        {
+          id: 'm_102',
+          name: '박준호',
+          trainer: '최서연 트레이너',
+          packageCount: 30,
+          programLabel: '3개월 강화·안착',
+          packages: [
+            {
+              id: 'pkg_102_1',
+              roundLabel: '신규 등록',
+              sessions: 30,
+              programLabel: '3개월 강화·안착',
+              date: '2026-10-20',
+              memo: '요추 안정화 및 코어 기반 전신 근력 강화'
+            }
+          ],
+          phone: '010-5678-5678',
+          age: 36,
+          gender: '남',
+          measureDate: '2026-10-20',
+          height: 177.0,
+          weight: 84.5,
+          muscle: 34.2,
+          fatMass: 22.8,
+          fatRate: 27.0,
+          currentWeight: 80.2,
+          currentMuscle: 35.1,
+          currentFatRate: 22.9,
+          medicalHistory: '2년 전 경미한 요추 염좌 이력 있으며, 피로 누적 시 기상 직후 허리 뻐근함 호소.\n복압 유지 및 코어 안정화 선행 후 중량 점진적 증량 필요.'
+        }
+      ],
+      logs: [
+        {
+          id: 'log_201',
+          memberId: 'm_101',
+          date: '2026-11-12',
+          sessionNum: 1,
+          condition: '보통',
+          goal: '흉추 신전 가동성 확보 및 힙 힌지(고관절 접힘) 기본 패턴 학습',
+          reason: '좌측 무릎 부담을 줄이려면 무릎이 먼저 나가는 습관 대신 엉덩이 관절을 뒤로 빼는 움직임을 먼저 익혀야 하므로 맨몸 힙 힌지 위주로 구성함.',
+          exercises: [
+            { name: '폼롤러 흉추 신전 & 브리징', weight: '0', reps: '12', sets: '3', note: '갈비뼈 들리지 않게 호흡 내쉬며 진행' },
+            { name: '케틀벨 데드리프트 (힙 힌지)', weight: '8', reps: '15', sets: '4', note: '무릎 통증 전혀 없음, 햄스트링 신장감 인지' },
+            { name: '시티드 로우 (등/후면삼각근)', weight: '15', reps: '15', sets: '3', note: '승모근 개입 최소화를 위해 견갑 하강 먼저 세팅' },
+            { name: '플랭크 홀드 (코어 안정화)', weight: '0', reps: '30초', sets: '3', note: '허리 꺾임 없이 복압 유지 성공' }
+          ],
+          videoBlobId: null,
+          videoUrl: '',
+          videoMemo: '00:10 케틀벨 데드리프트 측면 힙 힌지 각도 체크 — 허리 말림 없이 척추 중립 유지 우수',
+          audioBlobId: null,
+          transcript: '트레이너: 민지님, 오늘 데드리프트 하실 때 무릎이 앞으로 나가지 않고 엉덩이가 뒤로 빠지면서 허벅지 뒤쪽이 늘어나는 느낌이 정확히 들어왔어요. 집에서는 퇴근 후 의자에 앉아서 턱 당기고 가슴 펴기 스트레칭 30초씩 3번만 꼭 해주세요.',
+          good: '힙 힌지 동작 시 허리 말림 없이 척추 중립을 처음부터 끝까지 아주 안정적으로 유지하셨습니다.',
+          check: '시티드 로우 후반 세트에서 피로가 쌓이며 어깨가 살짝 으쓱 올라가는 경향이 보였습니다.',
+          mission: '퇴근 후 의자에 앉은 상태에서 턱 당기고 가슴 펴기 스트레칭 30초씩 3회 진행하기',
+          nextDate: '2026-11-16T19:00'
+        },
+        {
+          id: 'log_202',
+          memberId: 'm_101',
+          date: '2026-12-10',
+          sessionNum: 10,
+          condition: '좋음',
+          goal: '10회차 중간 점검: 하체 복합 근력 향상 및 상체 후면 근지구력 강화',
+          reason: '1회차 대비 고관절 가동성이 크게 개선되어 무릎 불편감 없이 중량 스쿼트와 데드리프트 점진적 과부하를 적용함.',
+          exercises: [
+            { name: '고블릿 스쿼트 (하체/코어)', weight: '10', reps: '12', sets: '4', note: '풀 스쿼트 깊이에서도 좌측 무릎 불편감 0점' },
+            { name: '케틀벨 루마니안 데드리프트', weight: '16', reps: '12', sets: '4', note: '초기 8kg 대비 2배 증량, 둔근 수축감 우수' },
+            { name: '랫 풀 다운 (광배근/자세교정)', weight: '25', reps: '15', sets: '4', note: '라운드숄더 개선으로 흉추 펴짐이 눈에 띄게 좋아짐' },
+            { name: '덤벨 숄더 프레스', weight: '4', reps: '12', sets: '3', note: '승모근 긴장 없이 안정적 궤적 유지' }
+          ],
+          videoBlobId: null,
+          videoUrl: '',
+          videoMemo: '00:15 고블릿 스쿼트 하강 시 무릎 정렬 및 엉덩이 깊이 체크 / 00:32 랫 풀 다운 견갑 하강 궤적',
+          audioBlobId: null,
+          transcript: '트레이너: 민지님 10회차 축하드립니다! 1회차 때 8kg으로 하던 데드리프트를 오늘 16kg으로 흔들림 없이 소화하셨고, 무릎 통증도 완전히 사라졌어요.\n회원: 진짜 예전엔 계단 내려갈 때도 무릎이 시큰거렸는데 요즘은 훨씬 가벼워요!\n트레이너: 다만 스쿼트 마지막 2개에서 발뒤꿈치가 살짝 들리려 하니까 잠들기 전에 종아리랑 햄스트링 스트레칭 2분씩만 꼭 챙겨주세요.',
+          good: '1회차 때보다 데드리프트 중량이 2배 늘었음에도 자세 흔들림이 전혀 없고, 수업 후 어깨 뻐근함이 사라졌다고 피드백 주셨습니다.',
+          check: '고블릿 스쿼트 마지막 2개 반복 시 발뒤꿈치가 살짝 들리려 해 발바닥 전체 접지 의식 필요.',
+          mission: '잠들기 전 종아리 & 햄스트링 스트레칭 2분 진행 후 수면 7시간 확보하기',
+          nextDate: '2026-12-15T19:00'
+        },
+        {
+          id: 'log_203',
+          memberId: 'm_102',
+          date: '2026-12-11',
+          sessionNum: 16,
+          condition: '피곤',
+          goal: '야근 피로도 반영: 허리 부담 없는 머신 기반 상체 근비대 및 코어 리커버리',
+          reason: '전날 야근으로 수면 5시간 미만이라 척추 기립근 피로도가 높음. 프리웨이트 고중량 대신 머신 지지대를 활용해 안전하게 볼륨을 채우는 방향으로 조율함.',
+          exercises: [
+            { name: '맥길 빅3 코어 루틴 (버드독/사이드플랭크)', weight: '0', reps: '10', sets: '3', note: '요추 중립 및 복압 활성화 확인, 허리 통증 없음' },
+            { name: '체스트 프레스 머신', weight: '45', reps: '12', sets: '4', note: '등받이 밀착으로 허리 신전 방지하며 대흉근 자극' },
+            { name: '어시스트 풀업', weight: '20', reps: '10', sets: '4', note: '견갑 하강 및 광배근 수축 컨트롤 우수' },
+            { name: '레그 프레스 (발 위치 상단 세팅)', weight: '100', reps: '15', sets: '4', note: '요추 말리지 않는 가동범위 내에서 둔근·대퇴 집중' }
+          ],
+          videoBlobId: null,
+          videoUrl: '',
+          videoMemo: '00:08 맥길 빅3 버드독 동작 시 골반 수평 유지 및 복압 호흡 체크',
+          audioBlobId: null,
+          transcript: '트레이너: 준호님 어제 야근하셔서 허리 피로도가 있으니까 오늘은 무리한 바벨 운동 대신 머신과 코어 안정화로 컨디션을 끌어올렸습니다. 주말에 20분 정도 가볍게 산책하시고 고양이-낙타 스트레칭 10회만 해주세요.',
+          good: '컨디션이 피곤한 날임에도 출석을 지켜주셨고, 코어 복압 세팅 속도가 초기보다 훨씬 빨라졌습니다.',
+          check: '체스트 프레스 마지막 세트에서 호흡을 참는 경향이 있어 이완 시 들이마시고 수축 시 내쉬는 리듬 유지 필요.',
+          mission: '주말 중 20분 이상 가벼운 산책 및 고양이-낙타 척추 이완 스트레칭 10회 실시',
+          nextDate: '2026-12-15T20:00'
+        }
+      ],
+      evaluations: [
+        {
+          id: 'ev_301',
+          memberId: 'm_101',
+          trainerName: '이도현 팀장',
+          date: '2026-12-10',
+          stage: 'daily',
+          results: [
+            { area: '진단 및 기록', name: '당일 수업 일지 작성', status: 'Pass', note: '수업 직후 1시간 내 중량 및 무릎 반응 상세 기록 완료' },
+            { area: '설계 및 설득', name: '목적 기반 루틴 설명', status: 'Pass', note: '고관절 가동성과 무릎 통증 연결 고리를 쉬운 비유로 설명' },
+            { area: '신뢰 커뮤니케이션', name: '수업 직후 피드백', status: 'Pass', note: '10회차 변화 칭찬 및 홈케어 미션 전달 완료' }
+          ],
+          memo: '회원의 과거 무릎 통증 이력을 수업 프로그램 설계 이유와 정확히 연결해 설명한 모범 사례입니다. 10회차 중간 리포트 브리핑도 차질 없이 진행 권장.'
+        },
+        {
+          id: 'ev_302',
+          memberId: 'm_102',
+          trainerName: '최서연 트레이너',
+          date: '2026-12-12',
+          stage: 'weekly',
+          results: [
+            { area: '진단 및 기록', name: '주간 컨디션 패턴 파악', status: 'Pass', note: '주중 야근 및 수면 부족 패턴 사전 파악 완료' },
+            { area: '설계 및 설득', name: '차주 강도 및 볼륨 조율', status: 'Pass', note: '피로도 반영해 프리웨이트 대신 머신·코어 회복 루틴으로 유연 조율' },
+            { area: '신뢰 커뮤니케이션', name: '비수업일 밀착 케어', status: 'Pass', note: '금요일 안부 카톡 및 주말 산책 미션 제안 완료' }
+          ],
+          memo: '컨디션이 저하된 회원에게 무리하게 중량을 밀어붙이지 않고 회복 루틴으로 전환하여 회원의 신뢰도가 매우 높음.'
+        }
+      ]
+    };
+
+    function persistAppData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      } catch (e) {
+        console.warn('LocalStorage save failed:', e);
+      }
+    }
+
+    function loadAppData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed.members && parsed.logs && parsed.evaluations) {
+            appData = parsed;
+          }
+        }
+      } catch (e) {
+        console.warn('LocalStorage load failed:', e);
+      }
+      // 기존 데이터에 packages 이력 배열이 없는 경우 자동 보정
+      appData.members.forEach(m => {
+        if (!Array.isArray(m.packages) || m.packages.length === 0) {
+          m.packages = [
+            {
+              id: 'pkg_init_' + m.id,
+              roundLabel: '신규 등록',
+              sessions: parseInt(m.packageCount, 10) || 20,
+              programLabel: m.programLabel || getDefaultProgramLabel(m.packageCount),
+              date: m.measureDate || new Date().toISOString().split('T')[0],
+              memo: '초기 등록 회권'
+            }
+          ];
+        }
+        const sum = m.packages.reduce((acc, p) => acc + (parseInt(p.sessions, 10) || 0), 0);
+        if (sum > 0) m.packageCount = sum;
+      });
+    }
+
+    // ==================== 초기화 및 유틸리티 ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadAppData();
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('m-measure-date').value = today;
+      document.getElementById('r-date').value = today;
+      document.getElementById('log-date').value = today;
+      document.getElementById('eval-date').value = today;
+
+      buildWorkoutRows(6);
+      refreshAllViews();
+    });
+
+    // ==================== 듀얼 모드 전환 & 회원 전용 마이페이지 ====================
+    function switchAppMode(mode) {
+      currentAppMode = mode;
+      const adminBtn = document.getElementById('mode-btn-admin');
+      const memberBtn = document.getElementById('mode-btn-member');
+      const adminTools = document.getElementById('admin-header-tools');
+      const adminNav = document.getElementById('admin-nav-tabs');
+      const adminMain = document.getElementById('admin-main-view');
+      const memberPortal = document.getElementById('member-portal-view');
+
+      if (mode === 'admin') {
+        adminBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-white text-[#1e3a5f] shadow';
+        memberBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-sky-200 hover:text-white';
+        adminTools.classList.remove('hidden');
+        adminNav.classList.remove('hidden');
+        adminMain.classList.remove('hidden');
+        memberPortal.classList.add('hidden');
+        refreshAllViews();
+      } else {
+        memberBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition bg-white text-[#1e3a5f] shadow';
+        adminBtn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition text-sky-200 hover:text-white';
+        adminTools.classList.add('hidden');
+        adminNav.classList.add('hidden');
+        adminMain.classList.add('hidden');
+        memberPortal.classList.remove('hidden');
+
+        if (loggedInMemberId) {
+          renderMemberPortalDashboard(loggedInMemberId);
+        } else {
+          document.getElementById('member-login-box').classList.remove('hidden');
+          document.getElementById('member-dashboard-box').classList.add('hidden');
+        }
+      }
+    }
+
+    function quickMemberLogin(name, pin) {
+      document.getElementById('login-member-name').value = name;
+      document.getElementById('login-member-pin').value = pin;
+      const member = appData.members.find(m => m.name === name);
+      if (member) {
+        loggedInMemberId = member.id;
+        renderMemberPortalDashboard(member.id);
+        showToast(`${member.name} 회원님, 환영합니다!`);
+      }
+    }
+
+    function handleMemberLogin(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('login-member-name').value.trim();
+      const pinInput = document.getElementById('login-member-pin').value.trim();
+
+      const matched = appData.members.find(m => {
+        const digits = (m.phone || '').replace(/\D/g, '');
+        const last4 = digits.slice(-4);
+        return m.name === nameInput && (last4 === pinInput || pinInput === '0000');
+      });
+
+      if (!matched) {
+        showToast('회원 성함 또는 휴대폰 뒷자리 4자리가 일치하지 않습니다.', true);
+        return;
+      }
+
+      loggedInMemberId = matched.id;
+      renderMemberPortalDashboard(matched.id);
+      showToast(`${matched.name} 회원님 전용 PT 마이페이지에 로그인되었습니다.`);
+    }
+
+    function logoutMemberPortal() {
+      loggedInMemberId = null;
+      document.getElementById('member-login-box').classList.remove('hidden');
+      document.getElementById('member-dashboard-box').classList.add('hidden');
+      document.getElementById('login-member-name').value = '';
+      document.getElementById('login-member-pin').value = '';
+    }
+
+    async function renderMemberPortalDashboard(memberId) {
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      document.getElementById('member-login-box').classList.add('hidden');
+      const dashBox = document.getElementById('member-dashboard-box');
+      dashBox.classList.remove('hidden');
+
+      const memberLogs = appData.logs
+        .filter(l => l.memberId === memberId)
+        .sort((a, b) => b.sessionNum - a.sessionNum);
+
+      const maxSession = memberLogs.length ? Math.max(...memberLogs.map(l => l.sessionNum)) : 0;
+      const pct = Math.min(100, Math.round((maxSession / member.packageCount) * 100));
+
+      const curW = member.currentWeight || member.weight || 0;
+      const curM = member.currentMuscle || member.muscle || 0;
+      const curF = member.currentFatRate || member.fatRate || 0;
+      const diffW = (curW - (member.weight || 0)).toFixed(1);
+      const diffM = (curM - (member.muscle || 0)).toFixed(1);
+      const diffF = (curF - (member.fatRate || 0)).toFixed(1);
+
+      const latestLog = memberLogs[0] || null;
+      const exSummary = getExerciseSummary(memberId);
+
+      // 회차별 카드 HTML 생성
+      const logsCardsHtml = memberLogs.length ? memberLogs.map((log, idx) => {
+        const hasMedia = log.videoBlobId || log.videoUrl || log.videoMemo;
+        const hasAudioOrText = log.audioBlobId || log.transcript;
+        const roundInfo = getPackageRoundInfo(member, log.sessionNum);
+
+        const exListHtml = log.exercises.map((ex, i) => `
+          <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0 text-xs">
+            <div>
+              <span class="font-bold text-slate-800">${i + 1}. ${ex.name}</span>
+              ${ex.note ? `<p class="text-[11px] text-slate-500 mt-0.5">${ex.note}</p>` : ''}
+            </div>
+            <span class="px-2.5 py-1 bg-slate-100 text-slate-800 font-bold rounded-lg shrink-0 ml-2">
+              ${ex.weight ? ex.weight + 'kg · ' : ''}${ex.reps} × ${ex.sets}세트
+            </span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-3 py-1 bg-[#1e3a5f] text-white text-xs font-extrabold rounded-lg">누적 ${log.sessionNum}회차</span>
+                <span class="px-2.5 py-1 bg-blue-50 text-[#1e3a5f] border border-blue-200 text-[11px] font-bold rounded-lg">${roundInfo.badgeText}</span>
+                <span class="text-xs font-bold text-slate-700">${log.date}</span>
+              </div>
+              <span class="text-xs font-semibold text-slate-500">담당: ${member.trainer}</span>
+            </div>
+
+            <div class="p-5 space-y-4">
+              <!-- 오늘의 수업 목표 및 준비 이유 -->
+              <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 space-y-1.5">
+                <p class="text-xs font-extrabold text-[#1e3a5f]">오늘의 운동 목표: ${log.goal}</p>
+                <p class="text-xs text-slate-700 leading-relaxed"><strong>맞춤 구성 이유:</strong> ${log.reason}</p>
+              </div>
+
+              <!-- 업로드된 자세 교정 영상 플레이어 -->
+              ${hasMedia ? `
+                <div class="bg-slate-900 rounded-2xl p-4 text-white space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-sky-300">▶ 자세 교정 &amp; 수행 피드백 영상</span>
+                    <span class="text-[11px] text-slate-400">집에서 복습 시 체크하세요</span>
+                  </div>
+                  <div id="member-video-slot-${log.id}"></div>
+                  ${log.videoMemo ? `
+                    <div class="bg-white/10 rounded-xl px-3 py-2 text-xs text-slate-200 leading-relaxed">
+                      <strong class="text-amber-300">핵심 구간 포인트:</strong> ${log.videoMemo}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <!-- 코칭 대화 녹음 & 텍스트 요약 -->
+              ${hasAudioOrText ? `
+                <div class="bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3.5 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-indigo-950">🎙 수업 코칭 음성 &amp; 대화 핵심 요약</span>
+                    <div id="member-audio-slot-${log.id}"></div>
+                  </div>
+                  ${log.transcript ? `<p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed bg-white p-3 rounded-lg border border-indigo-100">${log.transcript}</p>` : ''}
+                </div>
+              ` : ''}
+
+              <!-- 당일 수행 운동 목록 -->
+              <div>
+                <h4 class="text-xs font-extrabold text-slate-700 mb-2">오늘 수행한 운동 루틴</h4>
+                <div class="bg-slate-50/70 rounded-xl px-3.5 py-1 border border-slate-200/80">
+                  ${exListHtml}
+                </div>
+              </div>
+
+              <!-- 트레이너 맞춤 피드백 & 홈케어 미션 -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <strong class="text-emerald-900 block mb-1">오늘 잘하신 점 (Good)</strong>
+                  <p class="text-emerald-950 leading-relaxed">${log.good || '-'}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <strong class="text-amber-900 block mb-1">보완할 동작 (Check)</strong>
+                  <p class="text-amber-950 leading-relaxed">${log.check || '-'}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                  <strong class="text-sky-900 block mb-1">추천 홈케어 미션</strong>
+                  <p class="text-sky-950 leading-relaxed font-semibold">${log.mission || '-'}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') : `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">아직 등록된 수업 일지가 없습니다.</div>`;
+
+      dashBox.innerHTML = `
+        <!-- 회원 상단 환영 배너 -->
+        <div class="bg-gradient-to-r from-[#1e3a5f] to-slate-800 text-white rounded-3xl p-6 shadow-md">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <span class="px-2.5 py-0.5 bg-white/15 rounded-md text-[11px] font-bold text-sky-200">BODY CHANNEL PERSONAL CARE</span>
+              <h2 class="text-2xl font-extrabold mt-1.5">${member.name} 회원님의 PT 성장 리포트</h2>
+              <p class="text-xs text-slate-300 mt-1">담당 트레이너: <strong>${member.trainer}</strong> · 누적 등록 프로그램: <strong>총 ${member.packageCount}회권 (${member.packages.length}차 등록 · ${member.programLabel || getDefaultProgramLabel(member.packageCount)})</strong></p>
+            </div>
+            <button type="button" onclick="logoutMemberPortal()" class="self-start sm:self-center px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white text-xs font-bold rounded-xl border border-white/20 transition">
+              다른 회원으로 조회
+            </button>
+          </div>
+
+          <!-- 누적 등록 이력 배지 -->
+          <div class="mt-3 flex flex-wrap gap-1.5">
+            ${member.packages.map(p => `
+              <span class="px-2.5 py-1 bg-white/10 border border-white/15 rounded-lg text-[11px] text-sky-100">
+                <strong>${p.roundLabel}</strong>: ${p.sessions}회 (${p.programLabel} · ${p.date})
+              </span>
+            `).join('')}
+          </div>
+
+          <!-- 진행률 바 -->
+          <div class="mt-4 bg-white/10 rounded-2xl p-4 border border-white/10">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span>누적 진행 회차: <strong class="text-sky-300">${maxSession}회</strong> / 총 ${member.packageCount}회 완료</span>
+              <span class="font-extrabold text-emerald-300">${pct}% 달성</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-900/50 rounded-full overflow-hidden">
+              <div class="h-full bg-emerald-400 rounded-full" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 체성분 변화 카드 3종 -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
+            <span class="text-[11px] font-bold text-slate-500 block">체중 변화</span>
+            <strong class="text-base sm:text-lg font-extrabold text-slate-900 block my-1">${member.weight} → ${curW}kg</strong>
+            <span class="text-xs font-extrabold ${parseFloat(diffW) <= 0 ? 'text-emerald-600' : 'text-sky-600'}">${parseFloat(diffW) > 0 ? '+' : ''}${diffW}kg</span>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
+            <span class="text-[11px] font-bold text-slate-500 block">골격근량 변화</span>
+            <strong class="text-base sm:text-lg font-extrabold text-slate-900 block my-1">${member.muscle} → ${curM}kg</strong>
+            <span class="text-xs font-extrabold ${parseFloat(diffM) >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${parseFloat(diffM) > 0 ? '+' : ''}${diffM}kg</span>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 text-center">
+            <span class="text-[11px] font-bold text-slate-500 block">체지방률 변화</span>
+            <strong class="text-base sm:text-lg font-extrabold text-slate-900 block my-1">${member.fatRate} → ${curF}%</strong>
+            <span class="text-xs font-extrabold ${parseFloat(diffF) <= 0 ? 'text-emerald-600' : 'text-sky-600'}">${parseFloat(diffF) > 0 ? '+' : ''}${diffF}%</span>
+          </div>
+        </div>
+
+        <!-- 오늘의 핵심 홈케어 미션 하이라이트 -->
+        ${latestLog && latestLog.mission ? `
+          <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl p-4 flex items-start gap-3">
+            <span class="px-2.5 py-1 bg-[#1e3a5f] text-white text-xs font-extrabold rounded-lg shrink-0">오늘의 홈케어</span>
+            <div>
+              <p class="text-xs font-bold text-[#1e3a5f]">최근 수업(${latestLog.sessionNum}회차) 처방 미션</p>
+              <p class="text-sm font-extrabold text-slate-900 mt-0.5">${latestLog.mission}</p>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- 누적 중량 향상 요약 -->
+        ${exSummary.length ? `
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+            <h3 class="text-sm font-extrabold text-[#1e3a5f] mb-3">나의 수행 능력 향상 기록</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              ${exSummary.map(e => `
+                <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+                  <div>
+                    <strong class="text-slate-900 block">${e.name}</strong>
+                    <span class="text-[11px] text-slate-500">${e.firstSession}회차 ${e.firstW}kg → ${e.lastSession}회차 ${e.lastW}kg</span>
+                  </div>
+                  <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold rounded-md">
+                    +${Math.max(0, (e.lastW - e.firstW)).toFixed(1)}kg
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- 회차별 PT 수업 일지 & 영상/녹음 목록 -->
+        <div class="space-y-4">
+          <h3 class="text-lg font-extrabold text-slate-900">회차별 수업 일지 &amp; 자세 피드백 영상</h3>
+          ${logsCardsHtml}
+        </div>
+      `;
+
+      // IndexedDB에서 업로드된 영상/오디오 블롭을 비동기로 바인딩
+      for (const log of memberLogs) {
+        if (log.videoBlobId) {
+          const vBlob = await getMediaBlob(log.videoBlobId);
+          const vSlot = document.getElementById(`member-video-slot-${log.id}`);
+          if (vBlob && vSlot) {
+            const url = URL.createObjectURL(vBlob);
+            vSlot.innerHTML = `<video src="${url}" controls playsinline class="w-full max-h-72 rounded-xl bg-black"></video>`;
+          }
+        } else if (log.videoUrl) {
+          const vSlot = document.getElementById(`member-video-slot-${log.id}`);
+          const embedUrl = convertYoutubeToEmbed(log.videoUrl);
+          if (vSlot && embedUrl) {
+            vSlot.innerHTML = `<iframe src="${embedUrl}" class="w-full aspect-video rounded-xl border-0" allowfullscreen></iframe>`;
+          } else if (vSlot) {
+            vSlot.innerHTML = `<a href="${log.videoUrl}" target="_blank" class="inline-block px-3 py-2 bg-sky-500 text-white text-xs font-bold rounded-lg">자세 영상 링크 열기 ↗</a>`;
+          }
+        }
+
+        if (log.audioBlobId) {
+          const aBlob = await getMediaBlob(log.audioBlobId);
+          const aSlot = document.getElementById(`member-audio-slot-${log.id}`);
+          if (aBlob && aSlot) {
+            const url = URL.createObjectURL(aBlob);
+            aSlot.innerHTML = `<audio src="${url}" controls class="h-8 max-w-[230px]"></audio>`;
+          }
+        }
+      }
+    }
+
+    function convertYoutubeToEmbed(url) {
+      if (!url) return null;
+      const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+      const match = url.match(regExp);
+      return match ? `https://www.youtube.com/embed/${match[1]}` : null;
+    }
+
+    // ==================== 수업 영상 선택 & 대화 녹음(STT) 컨트롤 ====================
+    function handleVideoFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      pendingVideoFile = file;
+      const previewUrl = URL.createObjectURL(file);
+      const videoEl = document.getElementById('log-video-preview');
+      videoEl.src = previewUrl;
+      document.getElementById('log-video-preview-wrap').classList.remove('hidden');
+      showToast(`영상 파일(${file.name})이 첨부되었습니다.`);
+    }
+
+    function clearSelectedVideo() {
+      pendingVideoFile = null;
+      document.getElementById('log-video-file').value = '';
+      document.getElementById('log-video-preview').src = '';
+      document.getElementById('log-video-preview-wrap').classList.add('hidden');
+    }
+
+    async function startCoachingRecording() {
+      if (isRecording) return;
+      recordedChunks = [];
+      pendingAudioBlob = null;
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          pendingAudioBlob = new Blob(recordedChunks, { type: 'audio/webm' });
+          const audioUrl = URL.createObjectURL(pendingAudioBlob);
+          const player = document.getElementById('rec-audio-player');
+          player.src = audioUrl;
+          document.getElementById('rec-audio-player-wrap').classList.remove('hidden');
+          stream.getTracks().forEach(t => t.stop());
+        };
+        mediaRecorder.start();
+
+        // 한국어 실시간 음성-텍스트 변환 (Web Speech API)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SpeechRecognition) {
+          speechRecognition = new SpeechRecognition();
+          speechRecognition.lang = 'ko-KR';
+          speechRecognition.continuous = true;
+          speechRecognition.interimResults = true;
+
+          const transcriptEl = document.getElementById('log-transcript');
+          let finalTranscript = transcriptEl.value ? transcriptEl.value + '\n' : '';
+
+          speechRecognition.onresult = (event) => {
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const text = event.results[i][0].transcript;
+              if (event.results[i].isFinal) {
+                finalTranscript += text + ' ';
+              } else {
+                interim += text;
+              }
+            }
+            transcriptEl.value = finalTranscript + interim;
+          };
+          speechRecognition.onerror = () => {};
+          speechRecognition.start();
+        }
+
+        isRecording = true;
+        recSeconds = 0;
+        document.getElementById('rec-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-rose-600 animate-ping';
+        document.getElementById('rec-status-text').textContent = '코칭 대화 녹음 및 한국어 실시간 변환 중...';
+        document.getElementById('rec-timer').classList.remove('hidden');
+        document.getElementById('rec-timer').textContent = '00:00';
+
+        const startBtn = document.getElementById('btn-rec-start');
+        const stopBtn = document.getElementById('btn-rec-stop');
+        startBtn.disabled = true;
+        startBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        stopBtn.disabled = false;
+        stopBtn.className = 'px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition cursor-pointer';
+
+        recInterval = setInterval(() => {
+          recSeconds++;
+          const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+          const s = String(recSeconds % 60).padStart(2, '0');
+          document.getElementById('rec-timer').textContent = `${m}:${s}`;
+        }, 1000);
+
+        showToast('마이크 녹음 및 실시간 한국어 대화 변환이 시작되었습니다.');
+      } catch (err) {
+        showToast('마이크 권한을 허용하거나 [샘플 코칭 대화 녹음/변환 테스트] 버튼을 이용해 주세요.', true);
+      }
+    }
+
+    function stopCoachingRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      clearInterval(recInterval);
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      if (speechRecognition) {
+        try { speechRecognition.stop(); } catch (e) {}
+      }
+
+      document.getElementById('rec-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      document.getElementById('rec-status-text').textContent = '녹음 및 텍스트 변환 완료 (일지 저장 시 함께 보관됩니다)';
+
+      const startBtn = document.getElementById('btn-rec-start');
+      const stopBtn = document.getElementById('btn-rec-stop');
+      startBtn.disabled = false;
+      startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      stopBtn.disabled = true;
+      stopBtn.className = 'px-3 py-1.5 bg-slate-300 text-slate-500 text-xs font-bold rounded-lg transition cursor-not-allowed';
+    }
+
+    function simulateSampleCoachingSTT() {
+      const memberId = document.getElementById('log-member-select').value;
+      const member = appData.members.find(m => m.id === memberId) || { name: '회원' };
+
+      const sampleDialogue =
+        `트레이너: ${member.name}님, 오늘 스쿼트와 로우 동작 진행하실 때 코어 복압 유지와 척추 중립 정렬이 지난 수업보다 훨씬 안정적으로 잡혔습니다.\n` +
+        `${member.name} 회원: 확실히 허리 뻐근한 느낌이 줄고 엉덩이랑 등 쪽에 힘이 들어오는 게 느껴져요!\n` +
+        `트레이너: 다만 마지막 세트에서 피로가 쌓이면서 발뒤꿈치가 살짝 들리려 하고 어깨가 약간 올라가는 경향이 보였어요. 집에서는 잠들기 전에 흉추 폼롤러 스트레칭과 종아리 이완을 1분씩 꼭 진행해 주세요.`;
+
+      document.getElementById('log-transcript').value = sampleDialogue;
+      document.getElementById('rec-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+      document.getElementById('rec-status-text').textContent = '샘플 코칭 대화 텍스트 변환 완료! [대화 핵심 요약 반영] 버튼을 눌러보세요.';
+      showToast('실전 코칭 대화록 샘플이 입력되었습니다.');
+    }
+
+    function applyTranscriptToFeedback() {
+      const text = document.getElementById('log-transcript').value.trim();
+      if (!text) {
+        showToast('변환된 대화록 내용이 없습니다. 먼저 녹음하거나 샘플 텍스트를 입력해 주세요.', true);
+        return;
+      }
+
+      const sentences = text
+        .split(/[\n.!?]+/)
+        .map(s => s.replace(/^(트레이너|회원|[가-힣]{2,4}\s*회원)\s*:\s*/g, '').trim())
+        .filter(s => s.length > 6);
+
+      const goodLine = sentences.find(s => /(좋았|안정적|우수|잘|향상|잡혔|줄고)/.test(s)) || sentences[0] || '';
+      const checkLine = sentences.find(s => /(다만|경향|주의|들리|올라가|긴장|보완)/.test(s)) || (sentences[1] || '');
+      const missionLine = sentences.find(s => /(집에서|스트레칭|미션|진행|이완|산책|수면)/.test(s)) || (sentences[sentences.length - 1] || '');
+
+      if (goodLine) document.getElementById('log-good').value = goodLine + '.';
+      if (checkLine) document.getElementById('log-check').value = checkLine + '.';
+      if (missionLine) document.getElementById('log-mission').value = missionLine + '.';
+
+      showToast('대화록에서 핵심 칭찬·보완점·홈케어 미션을 추출해 하단 피드백에 반영했습니다.');
+    }
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      const icon = document.getElementById('toast-icon');
+      const text = document.getElementById('toast-msg');
+      text.textContent = msg;
+      icon.textContent = isError ? '!' : '✓';
+      icon.className = isError ? 'text-rose-400 text-base font-bold' : 'text-emerald-400 text-base font-bold';
+      toast.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 2600);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('카카오톡 전송용 텍스트가 클립보드에 복사되었습니다.');
+      } catch (err) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', true);
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function switchTab(tabKey) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabKey}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-[#1e3a5f]', 'shadow-sm');
+        btn.classList.add('text-slate-200', 'hover:bg-white/10');
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabKey}`);
+      activeBtn.classList.remove('text-slate-200', 'hover:bg-white/10');
+      activeBtn.classList.add('bg-white', 'text-[#1e3a5f]', 'shadow-sm');
+
+      if (tabKey === 'logs') onLogMemberChange();
+      if (tabKey === 'eval') onEvalMemberChange();
+      if (tabKey === 'report') onReportMemberChange();
+    }
+
+    function refreshAllViews() {
+      updateHeaderStats();
+      populateMemberSelects();
+      renderMembers();
+      onLogMemberChange();
+      onEvalMemberChange();
+      onReportMemberChange();
+    }
+
+    function updateHeaderStats() {
+      document.getElementById('stat-members').textContent = `${appData.members.length}명`;
+      document.getElementById('stat-logs').textContent = `${appData.logs.length}건`;
+
+      let totalChecks = 0;
+      let passChecks = 0;
+      appData.evaluations.forEach(ev => {
+        ev.results.forEach(r => {
+          totalChecks++;
+          if (r.status === 'Pass') passChecks++;
+        });
+      });
+      const passRate = totalChecks > 0 ? Math.round((passChecks / totalChecks) * 100) : 100;
+      document.getElementById('stat-pass').textContent = `${passRate}%`;
+    }
+
+    function populateMemberSelects() {
+      const selects = ['r-member-select', 'log-member-select', 'eval-member-select', 'report-member-select'];
+      selects.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prevVal = sel.value;
+        sel.innerHTML = appData.members.map(m => {
+          const roundTag = m.packages && m.packages.length > 1 ? ` · 재등록 ${m.packages.length - 1}차` : '';
+          return `<option value="${m.id}">${m.name} 회원 (누적 ${m.packageCount}회권${roundTag} · ${m.programLabel || getDefaultProgramLabel(m.packageCount)} · ${m.trainer})</option>`;
+        }).join('');
+        if (prevVal && appData.members.some(m => m.id === prevVal)) {
+          sel.value = prevVal;
+        }
+      });
+    }
+
+    // ==================== [탭 1: 회원 관리 & 바디 프로필 + 재등록 누적] ====================
+    const PROGRAM_PRESETS = [
+      '1개월 기초·교정',
+      '2개월 교정·변화',
+      '3개월 강화·안착',
+      '4개월 습관 완성',
+      '통증 케어 & 재활 교정',
+      '체형 교정 & 코어 안정화',
+      '집중 다이어트 & 바디프로필',
+      '근비대 & 퍼포먼스 강화'
+    ];
+
+    function getDefaultProgramLabel(pkg) {
+      if (pkg <= 10) return '1개월 기초·교정';
+      if (pkg <= 20) return '2개월 교정·변화';
+      if (pkg <= 30) return '3개월 강화·안착';
+      return '4개월 습관 완성';
+    }
+
+    function getPackageRoundInfo(member, sessionNum) {
+      const pkgs = Array.isArray(member.packages) && member.packages.length
+        ? member.packages
+        : [{ roundLabel: '신규 등록', sessions: member.packageCount, programLabel: member.programLabel || '' }];
+
+      let accStart = 0;
+      for (let i = 0; i < pkgs.length; i++) {
+        const p = pkgs[i];
+        const pSessions = parseInt(p.sessions, 10) || 0;
+        const accEnd = accStart + pSessions;
+        if (sessionNum <= accEnd || i === pkgs.length - 1) {
+          const localSession = Math.max(1, sessionNum - accStart);
+          return {
+            roundLabel: p.roundLabel,
+            programLabel: p.programLabel,
+            localSession: localSession,
+            roundTotal: pSessions,
+            badgeText: `${p.roundLabel} · ${localSession}/${pSessions}회차`
+          };
+        }
+        accStart = accEnd;
+      }
+      return {
+        roundLabel: '신규 등록',
+        programLabel: member.programLabel || '',
+        localSession: sessionNum,
+        roundTotal: member.packageCount,
+        badgeText: `${sessionNum}/${member.packageCount}회차`
+      };
+    }
+
+    function switchMemberFormMode(mode) {
+      const newSec = document.getElementById('member-new-section');
+      const renewSec = document.getElementById('member-renew-section');
+      const tabNew = document.getElementById('mform-tab-new');
+      const tabRenew = document.getElementById('mform-tab-renew');
+
+      if (mode === 'new') {
+        newSec.classList.remove('hidden');
+        renewSec.classList.add('hidden');
+        tabNew.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition bg-[#1e3a5f] text-white shadow-xs';
+        tabRenew.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900';
+      } else {
+        newSec.classList.add('hidden');
+        renewSec.classList.remove('hidden');
+        tabRenew.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition bg-emerald-600 text-white shadow-xs';
+        tabNew.className = 'py-2 px-3 rounded-lg text-xs font-extrabold transition text-slate-600 hover:text-slate-900';
+        onRenewalMemberChange();
+      }
+    }
+
+    function openRenewalForMember(memberId) {
+      switchMemberFormMode('renew');
+      const sel = document.getElementById('r-member-select');
+      if (sel && appData.members.some(m => m.id === memberId)) {
+        sel.value = memberId;
+      }
+      onRenewalMemberChange();
+      document.getElementById('member-renew-section').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function onRenewalMemberChange() {
+      const sel = document.getElementById('r-member-select');
+      if (!sel || !sel.value) return;
+      const member = appData.members.find(m => m.id === sel.value);
+      if (!member) return;
+
+      const memberLogs = appData.logs.filter(l => l.memberId === member.id);
+      const maxSession = memberLogs.length ? Math.max(...memberLogs.map(l => l.sessionNum)) : 0;
+      const nextRoundNum = (member.packages ? member.packages.length : 1);
+
+      const historyPills = (member.packages || []).map(p =>
+        `<span class="inline-block px-2 py-0.5 bg-white border border-slate-200 rounded text-[11px] text-slate-700"><strong>${p.roundLabel}</strong> ${p.sessions}회 (${p.programLabel})</span>`
+      ).join(' ');
+
+      document.getElementById('r-current-status-box').innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-slate-900">${member.name} 회원 (담당: ${member.trainer})</span>
+          <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-extrabold rounded text-[11px]">다음 차수: 재등록 ${nextRoundNum}차</span>
+        </div>
+        <p class="text-slate-600">기존 누적 회권: <strong class="text-[#1e3a5f]">총 ${member.packageCount}회권</strong> (현재 <strong>${maxSession}회</strong> 진행 완료 · 잔여 ${Math.max(0, member.packageCount - maxSession)}회)</p>
+        <div class="flex flex-wrap gap-1 pt-0.5">${historyPills}</div>
+      `;
+
+      document.getElementById('r-cur-weight').placeholder = `${member.currentWeight || member.weight || '-'}kg`;
+      document.getElementById('r-cur-muscle').placeholder = `${member.currentMuscle || member.muscle || '-'}kg`;
+      document.getElementById('r-cur-fat').placeholder = `${member.currentFatRate || member.fatRate || '-'}%`;
+
+      updateRenewalPreview();
+    }
+
+    function adjustRenewalPackage(delta) {
+      const input = document.getElementById('r-add-sessions');
+      const cur = parseInt(input.value, 10) || 1;
+      input.value = Math.max(1, cur + delta);
+      updateRenewalPreview();
+    }
+
+    function onRenewalPresetChange() {
+      const preset = document.getElementById('r-program-preset').value;
+      const input = document.getElementById('r-program-label');
+      if (preset !== 'CUSTOM') {
+        input.value = preset;
+      } else {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function updateRenewalPreview() {
+      const sel = document.getElementById('r-member-select');
+      const previewEl = document.getElementById('r-preview-banner');
+      if (!sel || !previewEl) return;
+      const member = appData.members.find(m => m.id === sel.value);
+      if (!member) return;
+
+      const addSessions = Math.max(1, parseInt(document.getElementById('r-add-sessions').value, 10) || 0);
+      const newTotal = member.packageCount + addSessions;
+      const nextRoundNum = (member.packages ? member.packages.length : 1);
+
+      previewEl.innerHTML = `
+        기존 누적 <strong>${member.packageCount}회</strong> + 재등록 ${nextRoundNum}차 <strong>${addSessions}회</strong> = <span class="underline decoration-2">총 누적 ${newTotal}회권</span>으로 연장됩니다.<br>
+        <span class="text-[11px] font-medium text-emerald-800">* 다음 수업 일지는 자동으로 <strong>누적 ${member.packageCount + 1}회차 (재등록 ${nextRoundNum}차 · 1회차)</strong>부터 이어서 기록됩니다.</span>
+      `;
+    }
+
+    function saveRenewalPackage(e) {
+      e.preventDefault();
+      const memberId = document.getElementById('r-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const addSessions = Math.max(1, parseInt(document.getElementById('r-add-sessions').value, 10) || 1);
+      const renewDate = document.getElementById('r-date').value || new Date().toISOString().split('T')[0];
+      const progLabel = document.getElementById('r-program-label').value.trim() || getDefaultProgramLabel(addSessions);
+      const memo = document.getElementById('r-memo').value.trim();
+
+      if (!Array.isArray(member.packages)) member.packages = [];
+      const renewRoundNum = member.packages.length; // 1이면 재등록 1차
+
+      member.packages.push({
+        id: 'pkg_' + Date.now(),
+        roundLabel: `재등록 ${renewRoundNum}차`,
+        sessions: addSessions,
+        programLabel: progLabel,
+        date: renewDate,
+        memo: memo || `${renewRoundNum}차 재등록 연장`
+      });
+
+      member.packageCount = member.packages.reduce((sum, p) => sum + (parseInt(p.sessions, 10) || 0), 0);
+      member.programLabel = progLabel;
+
+      const curW = parseFloat(document.getElementById('r-cur-weight').value);
+      const curM = parseFloat(document.getElementById('r-cur-muscle').value);
+      const curF = parseFloat(document.getElementById('r-cur-fat').value);
+      if (!isNaN(curW) && curW > 0) member.currentWeight = curW;
+      if (!isNaN(curM) && curM > 0) member.currentMuscle = curM;
+      if (!isNaN(curF) && curF > 0) member.currentFatRate = curF;
+
+      persistAppData();
+
+      document.getElementById('r-add-sessions').value = '20';
+      document.getElementById('r-cur-weight').value = '';
+      document.getElementById('r-cur-muscle').value = '';
+      document.getElementById('r-cur-fat').value = '';
+      document.getElementById('r-memo').value = '';
+
+      refreshAllViews();
+      onRenewalMemberChange();
+      showToast(`${member.name} 회원 재등록 ${renewRoundNum}차(+${addSessions}회)가 누적되어 총 ${member.packageCount}회권이 되었습니다!`);
+    }
+
+    function deleteRenewalPackage(memberId, pkgId) {
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member || !Array.isArray(member.packages) || member.packages.length <= 1) return;
+
+      member.packages = member.packages.filter(p => p.id !== pkgId);
+      // 차수 라벨 재정렬
+      member.packages.forEach((p, idx) => {
+        p.roundLabel = idx === 0 ? '신규 등록' : `재등록 ${idx}차`;
+      });
+      member.packageCount = member.packages.reduce((sum, p) => sum + (parseInt(p.sessions, 10) || 0), 0);
+      member.programLabel = member.packages[member.packages.length - 1].programLabel;
+
+      persistAppData();
+      refreshAllViews();
+      showToast(`${member.name} 회원의 재등록 이력이 삭제되고 누적 회권(${member.packageCount}회)이 재계산되었습니다.`);
+    }
+
+    function adjustFormPackage(delta) {
+      const input = document.getElementById('m-package');
+      const cur = parseInt(input.value, 10) || 1;
+      input.value = Math.max(1, cur + delta);
+    }
+
+    function onProgramPresetChange() {
+      const preset = document.getElementById('m-program-preset').value;
+      const input = document.getElementById('m-program-label');
+      if (preset !== 'CUSTOM') {
+        input.value = preset;
+      } else {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function adjustMemberPackage(memberId, delta) {
+      const m = appData.members.find(item => item.id === memberId);
+      if (!m) return;
+      if (Array.isArray(m.packages) && m.packages.length > 0) {
+        const lastPkg = m.packages[m.packages.length - 1];
+        lastPkg.sessions = Math.max(1, (parseInt(lastPkg.sessions, 10) || 1) + delta);
+        m.packageCount = m.packages.reduce((sum, p) => sum + (parseInt(p.sessions, 10) || 0), 0);
+      } else {
+        m.packageCount = Math.max(1, (parseInt(m.packageCount, 10) || 1) + delta);
+      }
+      persistAppData();
+      refreshAllViews();
+      showToast(`${m.name} 회원 누적 회권이 ${m.packageCount}회권으로 조정되었습니다.`);
+    }
+
+    function handleCardProgramSelect(memberId, value) {
+      if (value === '__EDIT__') {
+        const box = document.getElementById(`custom-prog-box-${memberId}`);
+        if (box) {
+          box.classList.remove('hidden');
+          const inp = document.getElementById(`custom-prog-input-${memberId}`);
+          if (inp) { inp.focus(); inp.select(); }
+        }
+        return;
+      }
+      updateMemberProgramLabel(memberId, value);
+    }
+
+    function saveCardCustomProgramLabel(memberId) {
+      const inp = document.getElementById(`custom-prog-input-${memberId}`);
+      if (!inp) return;
+      const val = inp.value.trim();
+      if (!val) {
+        showToast('프로그램 단계 문구를 입력해 주세요.', true);
+        return;
+      }
+      updateMemberProgramLabel(memberId, val);
+    }
+
+    function updateMemberProgramLabel(memberId, newLabel) {
+      const m = appData.members.find(item => item.id === memberId);
+      if (!m) return;
+      m.programLabel = newLabel;
+      if (Array.isArray(m.packages) && m.packages.length > 0) {
+        m.packages[m.packages.length - 1].programLabel = newLabel;
+      }
+      persistAppData();
+      refreshAllViews();
+      showToast(`${m.name} 회원의 프로그램 단계가 [${newLabel}]으로 변경되었습니다.`);
+    }
+
+    function saveMember(e) {
+      e.preventDefault();
+      const editId = document.getElementById('m-id').value;
+      const weight = parseFloat(document.getElementById('m-weight').value) || 0;
+      const muscle = parseFloat(document.getElementById('m-muscle').value) || 0;
+      const fatRate = parseFloat(document.getElementById('m-fat-rate').value) || 0;
+      const pkgCount = Math.max(1, parseInt(document.getElementById('m-package').value, 10) || 1);
+      const progLabel = document.getElementById('m-program-label').value.trim() || getDefaultProgramLabel(pkgCount);
+      const measureDate = document.getElementById('m-measure-date').value || new Date().toISOString().split('T')[0];
+
+      const memberObj = {
+        id: editId || 'm_' + Date.now(),
+        name: document.getElementById('m-name').value.trim(),
+        trainer: document.getElementById('m-trainer').value.trim(),
+        packageCount: pkgCount,
+        programLabel: progLabel,
+        packages: [
+          {
+            id: 'pkg_' + Date.now(),
+            roundLabel: '신규 등록',
+            sessions: pkgCount,
+            programLabel: progLabel,
+            date: measureDate,
+            memo: '신규 등록'
+          }
+        ],
+        phone: document.getElementById('m-phone').value.trim(),
+        age: parseInt(document.getElementById('m-age').value, 10) || '',
+        gender: document.getElementById('m-gender').value,
+        measureDate: measureDate,
+        height: parseFloat(document.getElementById('m-height').value) || '',
+        weight: weight,
+        muscle: muscle,
+        fatMass: parseFloat(document.getElementById('m-fat-mass').value) || '',
+        fatRate: fatRate,
+        currentWeight: weight,
+        currentMuscle: muscle,
+        currentFatRate: fatRate,
+        medicalHistory: document.getElementById('m-medical').value.trim() || '특이 통증 이력 없음'
+      };
+
+      if (editId) {
+        const idx = appData.members.findIndex(m => m.id === editId);
+        if (idx !== -1) {
+          const existing = appData.members[idx];
+          memberObj.currentWeight = existing.currentWeight || weight;
+          memberObj.currentMuscle = existing.currentMuscle || muscle;
+          memberObj.currentFatRate = existing.currentFatRate || fatRate;
+          if (Array.isArray(existing.packages) && existing.packages.length > 0) {
+            memberObj.packages = existing.packages;
+            memberObj.packages[0].sessions = pkgCount;
+            memberObj.packages[0].programLabel = progLabel;
+            memberObj.packageCount = memberObj.packages.reduce((sum, p) => sum + (parseInt(p.sessions, 10) || 0), 0);
+            memberObj.programLabel = memberObj.packages[memberObj.packages.length - 1].programLabel;
+          }
+          appData.members[idx] = memberObj;
+        }
+        showToast(`${memberObj.name} 회원 프로필이 수정되었습니다.`);
+      } else {
+        appData.members.unshift(memberObj);
+        showToast(`${memberObj.name} 신규 회원이 등록되었습니다.`);
+      }
+
+      persistAppData();
+      resetMemberForm();
+      refreshAllViews();
+    }
+
+    function editMember(memberId) {
+      const m = appData.members.find(item => item.id === memberId);
+      if (!m) return;
+
+      switchMemberFormMode('new');
+      const firstPkg = (m.packages && m.packages[0]) ? m.packages[0] : { sessions: m.packageCount, programLabel: m.programLabel };
+      const currentLabel = firstPkg.programLabel || m.programLabel || getDefaultProgramLabel(firstPkg.sessions);
+      document.getElementById('m-id').value = m.id;
+      document.getElementById('m-name').value = m.name;
+      document.getElementById('m-trainer').value = m.trainer;
+      document.getElementById('m-package').value = String(firstPkg.sessions);
+      document.getElementById('m-program-preset').value = PROGRAM_PRESETS.includes(currentLabel) ? currentLabel : 'CUSTOM';
+      document.getElementById('m-program-label').value = currentLabel;
+      document.getElementById('m-phone').value = m.phone || '';
+      document.getElementById('m-age').value = m.age || '';
+      document.getElementById('m-gender').value = m.gender || '여';
+      document.getElementById('m-measure-date').value = m.measureDate || '';
+      document.getElementById('m-height').value = m.height || '';
+      document.getElementById('m-weight').value = m.weight || '';
+      document.getElementById('m-muscle').value = m.muscle || '';
+      document.getElementById('m-fat-mass').value = m.fatMass || '';
+      document.getElementById('m-fat-rate').value = m.fatRate || '';
+      document.getElementById('m-medical').value = m.medicalHistory || '';
+
+      document.getElementById('member-form-title').textContent = `${m.name} 회원 기본 프로필 수정`;
+      document.getElementById('member-form-reset-btn').classList.remove('hidden');
+      document.getElementById('member-form').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function resetMemberForm() {
+      document.getElementById('member-form').reset();
+      document.getElementById('m-id').value = '';
+      document.getElementById('m-package').value = '20';
+      document.getElementById('m-program-preset').value = '2개월 교정·변화';
+      document.getElementById('m-program-label').value = '2개월 교정·변화';
+      document.getElementById('m-measure-date').value = new Date().toISOString().split('T')[0];
+      document.getElementById('member-form-title').textContent = '신규 회원 & 바디 프로필 등록';
+      document.getElementById('member-form-reset-btn').classList.add('hidden');
+    }
+
+    function deleteMember(memberId) {
+      const m = appData.members.find(item => item.id === memberId);
+      if (!m) return;
+
+      if (pendingDeleteMemberId !== memberId) {
+        pendingDeleteMemberId = memberId;
+        renderMembers();
+        showToast(`${m.name} 회원을 삭제하려면 [삭제 확인] 버튼을 한 번 더 눌러주세요.`, true);
+        setTimeout(() => {
+          if (pendingDeleteMemberId === memberId) {
+            pendingDeleteMemberId = null;
+            renderMembers();
+          }
+        }, 4000);
+        return;
+      }
+
+      appData.members = appData.members.filter(item => item.id !== memberId);
+      appData.logs = appData.logs.filter(item => item.memberId !== memberId);
+      appData.evaluations = appData.evaluations.filter(item => item.memberId !== memberId);
+      pendingDeleteMemberId = null;
+      persistAppData();
+      refreshAllViews();
+      showToast(`${m.name} 회원 프로필이 삭제되었습니다.`);
+    }
+
+    function renderMembers() {
+      const keyword = (document.getElementById('member-search')?.value || '').trim().toLowerCase();
+      const filtered = appData.members.filter(m =>
+        !keyword ||
+        m.name.toLowerCase().includes(keyword) ||
+        m.trainer.toLowerCase().includes(keyword) ||
+        (m.programLabel || '').toLowerCase().includes(keyword)
+      );
+
+      const container = document.getElementById('member-list-container');
+      if (!filtered.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-sm text-slate-500 border border-slate-200">조건에 맞는 등록 회원이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(m => {
+        const mLogs = appData.logs.filter(l => l.memberId === m.id);
+        const maxSession = mLogs.length ? Math.max(...mLogs.map(l => l.sessionNum)) : 0;
+        const pct = Math.min(100, Math.round((maxSession / m.packageCount) * 100));
+        const isConfirmingDel = pendingDeleteMemberId === m.id;
+        const currentLabel = m.programLabel || getDefaultProgramLabel(m.packageCount);
+        const pkgs = m.packages || [];
+        const hasRenewal = pkgs.length > 1;
+
+        const pkgHistoryHtml = pkgs.map((p, idx) => `
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] border ${idx === 0 ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-emerald-50 border-emerald-200 text-emerald-900'}">
+            <strong>${p.roundLabel}</strong>
+            <span>${idx === 0 ? '' : '+'}${p.sessions}회</span>
+            <span class="text-slate-400">·</span>
+            <span>${p.programLabel}</span>
+            <span class="text-slate-400">(${p.date})</span>
+            ${idx > 0 ? `<button type="button" onclick="deleteRenewalPackage('${m.id}', '${p.id}')" title="이 재등록 기록 삭제" class="ml-1 text-rose-500 hover:text-rose-700 font-extrabold">✕</button>` : ''}
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="text-lg font-extrabold text-slate-900">${m.name} 회원</h3>
+                <div class="inline-flex items-center bg-[#1e3a5f] text-white rounded-lg overflow-hidden text-xs font-extrabold shadow-xs">
+                  <button type="button" onclick="adjustMemberPackage('${m.id}', -1)" title="최근 회권 1회 차감" class="px-2 py-0.5 hover:bg-slate-700 transition">-1</button>
+                  <span class="px-2 py-0.5 border-x border-white/15">${hasRenewal ? '누적 ' : ''}${m.packageCount}회권</span>
+                  <button type="button" onclick="adjustMemberPackage('${m.id}', 1)" title="최근 회권 1회 추가" class="px-2 py-0.5 hover:bg-slate-700 transition">+1</button>
+                </div>
+                ${hasRenewal ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-md text-[11px] font-extrabold">재등록 ${pkgs.length - 1}차 누적</span>` : ''}
+                <select onchange="handleCardProgramSelect('${m.id}', this.value)" title="프로그램 방향/단계 선택" class="px-2.5 py-0.5 bg-blue-50 hover:bg-blue-100 text-[#1e3a5f] border border-blue-200 rounded-lg text-xs font-extrabold outline-none cursor-pointer transition">
+                  ${PROGRAM_PRESETS.map(p => `<option value="${p}" ${currentLabel === p ? 'selected' : ''}>${p}</option>`).join('')}
+                  ${!PROGRAM_PRESETS.includes(currentLabel) ? `<option value="${currentLabel}" selected>${currentLabel}</option>` : ''}
+                  <option value="__EDIT__">✎ 직접 입력...</option>
+                </select>
+                <span class="text-xs font-semibold text-slate-600">· 담당: ${m.trainer}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openRenewalForMember('${m.id}')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-lg transition shadow-xs">
+                  + 재등록
+                </button>
+                <button type="button" onclick="editMember('${m.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg transition">
+                  수정
+                </button>
+                <button type="button" onclick="deleteMember('${m.id}')" class="px-3 py-1.5 ${isConfirmingDel ? 'bg-rose-600 text-white' : 'bg-rose-50 hover:bg-rose-100 text-rose-700'} text-xs font-bold rounded-lg transition">
+                  ${isConfirmingDel ? '삭제 확인' : '삭제'}
+                </button>
+              </div>
+            </div>
+
+            <!-- 누적 등록 / 재등록 회권 이력 바 -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-extrabold text-slate-500 mr-1">등록 이력:</span>
+              ${pkgHistoryHtml}
+            </div>
+
+            <!-- 직접 입력 인라인 박스 (직접 입력 선택 시 노출) -->
+            <div id="custom-prog-box-${m.id}" class="hidden flex items-center gap-2 bg-blue-50/80 p-2.5 rounded-xl border border-blue-200">
+              <span class="text-xs font-bold text-[#1e3a5f] shrink-0">단계 직접 입력:</span>
+              <input type="text" id="custom-prog-input-${m.id}" value="${currentLabel}" class="flex-1 px-2.5 py-1 bg-white border border-blue-300 rounded-lg text-xs font-bold text-slate-900 outline-none" />
+              <button type="button" onclick="saveCardCustomProgramLabel('${m.id}')" class="px-3 py-1 bg-[#1e3a5f] text-white text-xs font-bold rounded-lg">적용</button>
+              <button type="button" onclick="document.getElementById('custom-prog-box-${m.id}').classList.add('hidden')" class="px-2 py-1 text-slate-500 text-xs font-bold">취소</button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs">
+              <div><span class="text-slate-400 block text-[11px]">나이/성별</span><strong class="text-slate-800">${m.age ? m.age + '세' : '-'} / ${m.gender || '-'}</strong></div>
+              <div><span class="text-slate-400 block text-[11px]">체중(초기→현재)</span><strong class="text-slate-800">${m.weight} → ${m.currentWeight || m.weight}kg</strong></div>
+              <div><span class="text-slate-400 block text-[11px]">골격근량</span><strong class="text-emerald-700">${m.muscle} → ${m.currentMuscle || m.muscle}kg</strong></div>
+              <div><span class="text-slate-400 block text-[11px]">체지방률</span><strong class="text-sky-700">${m.fatRate} → ${m.currentFatRate || m.fatRate}%</strong></div>
+              <div><span class="text-slate-400 block text-[11px]">누적 수업일지</span><strong class="text-[#1e3a5f]">${mLogs.length}건 기록됨</strong></div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-bold text-slate-700">누적 진행 현황: ${maxSession} / ${m.packageCount}회 (${pct}%)</span>
+                <span class="text-[11px] font-bold text-[#1e3a5f]">현재 목표 단계: ${currentLabel}</span>
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-[#1e3a5f] rounded-full transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+
+            <div class="bg-amber-50/80 border border-amber-200 rounded-xl px-3.5 py-2.5 text-xs text-amber-950 whitespace-pre-line">
+              <strong class="text-amber-900">과거 통증 이력 (Medical History):</strong> ${m.medicalHistory}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== [탭 2: PT 수업 일지 & 회원 피드백] ====================
+    function buildWorkoutRows(count = 6) {
+      const tbody = document.getElementById('workout-rows-body');
+      tbody.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        addExerciseRow();
+      }
+    }
+
+    function addExerciseRow() {
+      const tbody = document.getElementById('workout-rows-body');
+      const idx = tbody.children.length + 1;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="py-2 px-3 text-center font-bold text-slate-500 bg-slate-50 row-num">${idx}</td>
+        <td class="py-1.5 px-2"><input type="text" placeholder="예: 고블릿 스쿼트 (하체/코어)" class="ex-name w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2"><input type="text" placeholder="12" class="ex-weight w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs text-center outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2"><input type="text" placeholder="15" class="ex-reps w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs text-center outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2"><input type="text" placeholder="4" class="ex-sets w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs text-center outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2"><input type="text" placeholder="무릎 정렬 유지, 복압 체크" class="ex-note w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" /></td>
+        <td class="py-1.5 px-2 text-center"><button type="button" onclick="removeExerciseRow(this)" class="text-slate-400 hover:text-rose-600 font-bold text-xs px-1.5 py-1">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+    }
+
+    function removeExerciseRow(btn) {
+      const tbody = document.getElementById('workout-rows-body');
+      if (tbody.children.length <= 1) return;
+      btn.closest('tr').remove();
+      Array.from(tbody.children).forEach((tr, idx) => {
+        tr.querySelector('.row-num').textContent = idx + 1;
+      });
+    }
+
+    function onLogMemberChange() {
+      const memberId = document.getElementById('log-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const memberLogs = appData.logs
+        .filter(l => l.memberId === memberId)
+        .sort((a, b) => b.sessionNum - a.sessionNum);
+
+      const nextSession = memberLogs.length ? memberLogs[0].sessionNum + 1 : 1;
+      const currentLabel = member.programLabel || getDefaultProgramLabel(member.packageCount);
+      document.getElementById('log-session-num').value = nextSession;
+      document.getElementById('log-package-total').textContent = `/ 누적 ${member.packageCount}회`;
+      document.getElementById('log-medical-text').textContent = member.medicalHistory;
+      document.getElementById('log-program-preset').value = PROGRAM_PRESETS.includes(currentLabel) ? currentLabel : 'CUSTOM';
+      document.getElementById('log-program-label').value = currentLabel;
+      updateLogRoundHint();
+
+      renderLogTimeline(member, memberLogs);
+    }
+
+    function updateLogRoundHint() {
+      const memberId = document.getElementById('log-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      const hintEl = document.getElementById('log-round-hint');
+      if (!member || !hintEl) return;
+      const sessionNum = parseInt(document.getElementById('log-session-num').value, 10) || 1;
+      const info = getPackageRoundInfo(member, sessionNum);
+      hintEl.textContent = `→ ${info.badgeText} (${info.programLabel})`;
+    }
+
+    function onLogProgramPresetChange() {
+      const preset = document.getElementById('log-program-preset').value;
+      const input = document.getElementById('log-program-label');
+      if (preset !== 'CUSTOM') {
+        input.value = preset;
+      } else {
+        input.focus();
+        input.select();
+      }
+    }
+
+    function saveLogMemberProgramLabel() {
+      const memberId = document.getElementById('log-member-select').value;
+      const val = document.getElementById('log-program-label').value.trim();
+      if (!val) {
+        showToast('프로그램 단계 문구를 입력해 주세요.', true);
+        return;
+      }
+      updateMemberProgramLabel(memberId, val);
+    }
+
+    async function saveWorkoutLog(e) {
+      e.preventDefault();
+      if (isRecording) stopCoachingRecording();
+
+      const memberId = document.getElementById('log-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const rows = Array.from(document.getElementById('workout-rows-body').children);
+      const exercises = rows.map(tr => ({
+        name: tr.querySelector('.ex-name').value.trim(),
+        weight: tr.querySelector('.ex-weight').value.trim(),
+        reps: tr.querySelector('.ex-reps').value.trim(),
+        sets: tr.querySelector('.ex-sets').value.trim(),
+        note: tr.querySelector('.ex-note').value.trim()
+      })).filter(ex => ex.name !== '');
+
+      if (!exercises.length) {
+        showToast('최소 1개 이상의 운동 종목을 입력해 주세요.', true);
+        return;
+      }
+
+      const logId = 'log_' + Date.now();
+      let videoBlobId = null;
+      let audioBlobId = null;
+
+      if (pendingVideoFile) {
+        videoBlobId = 'vid_' + logId;
+        await saveMediaBlob(videoBlobId, pendingVideoFile, { name: pendingVideoFile.name });
+      }
+      if (pendingAudioBlob) {
+        audioBlobId = 'aud_' + logId;
+        await saveMediaBlob(audioBlobId, pendingAudioBlob, { type: 'audio/webm' });
+      }
+
+      const condition = document.querySelector('input[name="log-condition"]:checked').value;
+      const newLog = {
+        id: logId,
+        memberId: memberId,
+        date: document.getElementById('log-date').value,
+        sessionNum: parseInt(document.getElementById('log-session-num').value, 10),
+        condition: condition,
+        goal: document.getElementById('log-goal').value.trim(),
+        reason: document.getElementById('log-reason').value.trim(),
+        exercises: exercises,
+        videoBlobId: videoBlobId,
+        videoUrl: document.getElementById('log-video-url').value.trim(),
+        videoMemo: document.getElementById('log-video-memo').value.trim(),
+        audioBlobId: audioBlobId,
+        transcript: document.getElementById('log-transcript').value.trim(),
+        good: document.getElementById('log-good').value.trim(),
+        check: document.getElementById('log-check').value.trim(),
+        mission: document.getElementById('log-mission').value.trim(),
+        nextDate: document.getElementById('log-next-date').value
+      };
+
+      appData.logs.unshift(newLog);
+      persistAppData();
+
+      document.getElementById('log-goal').value = '';
+      document.getElementById('log-reason').value = '';
+      document.getElementById('log-video-url').value = '';
+      document.getElementById('log-video-memo').value = '';
+      document.getElementById('log-transcript').value = '';
+      document.getElementById('log-good').value = '';
+      document.getElementById('log-check').value = '';
+      document.getElementById('log-mission').value = '';
+      document.getElementById('log-next-date').value = '';
+      clearSelectedVideo();
+      pendingAudioBlob = null;
+      document.getElementById('rec-audio-player-wrap').classList.add('hidden');
+      document.getElementById('rec-status-dot').className = 'w-2.5 h-2.5 rounded-full bg-slate-300';
+      document.getElementById('rec-status-text').textContent = '대기 중 (마이크 녹음 또는 샘플 테스트 버튼을 눌러주세요)';
+      buildWorkoutRows(6);
+
+      showToast(`${member.name} 회원 ${newLog.sessionNum}회차 수업 일지(영상·대화 포함)가 저장되었습니다.`);
+      refreshAllViews();
+    }
+
+    async function renderLogTimeline(member, memberLogs) {
+      document.getElementById('log-timeline-count').textContent = `총 ${memberLogs.length}회 기록됨`;
+      const container = document.getElementById('log-timeline-container');
+
+      if (!memberLogs.length) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-slate-200">아직 기록된 수업 일지가 없습니다. 위 폼에서 첫 수업 일지를 작성해 보세요.</div>`;
+        return;
+      }
+
+      container.innerHTML = memberLogs.map((log, index) => {
+        const condBadge = log.condition === '좋음'
+          ? 'bg-emerald-100 text-emerald-800'
+          : log.condition === '보통'
+          ? 'bg-amber-100 text-amber-800'
+          : 'bg-rose-100 text-rose-800';
+
+        const isMilestone = log.sessionNum % 10 === 0;
+        const hasVideo = log.videoBlobId || log.videoUrl || log.videoMemo;
+        const hasTranscript = log.audioBlobId || log.transcript;
+        const roundInfo = getPackageRoundInfo(member, log.sessionNum);
+
+        const exRows = log.exercises.map((ex, i) => `
+          <tr class="border-t border-slate-100 text-xs">
+            <td class="py-1.5 px-2.5 text-center font-semibold text-slate-500">${i + 1}</td>
+            <td class="py-1.5 px-2.5 font-bold text-slate-800">${ex.name}</td>
+            <td class="py-1.5 px-2.5 text-center">${ex.weight ? ex.weight + 'kg' : '-'}</td>
+            <td class="py-1.5 px-2.5 text-center">${ex.reps || '-'}</td>
+            <td class="py-1.5 px-2.5 text-center">${ex.sets ? ex.sets + '세트' : '-'}</td>
+            <td class="py-1.5 px-2.5 text-slate-600">${ex.note || '-'}</td>
+          </tr>
+        `).join('');
+
+        return `
+          <div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+            <div class="px-4 py-3 bg-slate-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-1 bg-[#1e3a5f] text-white text-xs font-extrabold rounded-lg">누적 ${log.sessionNum} / ${member.packageCount}회차</span>
+                <span class="px-2 py-0.5 bg-blue-50 text-[#1e3a5f] border border-blue-200 text-[11px] font-bold rounded-md">${roundInfo.badgeText}</span>
+                ${isMilestone ? `<span class="px-2 py-0.5 bg-amber-400 text-slate-900 text-[11px] font-extrabold rounded-md">★ 월간 리포트 시점</span>` : ''}
+                ${hasVideo ? `<span class="px-2 py-0.5 bg-indigo-100 text-indigo-800 text-[11px] font-bold rounded-md">▶ 영상 첨부</span>` : ''}
+                ${hasTranscript ? `<span class="px-2 py-0.5 bg-rose-100 text-rose-800 text-[11px] font-bold rounded-md">🎙 코칭 대화록</span>` : ''}
+                <span class="text-xs font-bold text-slate-700">${log.date}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold ${condBadge}">컨디션: ${log.condition}</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="copyLogKakao('${log.id}')" class="px-2.5 py-1.5 bg-amber-400 hover:bg-amber-500 text-slate-900 text-[11px] font-bold rounded-lg transition">
+                  카톡 복사
+                </button>
+                <button type="button" onclick="openLogPrintModal('${log.id}')" class="px-2.5 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-bold rounded-lg transition">
+                  1장 인쇄
+                </button>
+                <button type="button" onclick="toggleLogDetail('detail-${log.id}')" class="px-2.5 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-bold rounded-lg transition">
+                  상세보기
+                </button>
+              </div>
+            </div>
+
+            <div id="detail-${log.id}" class="${index === 0 ? '' : 'hidden'} p-4 border-t border-slate-200 space-y-3">
+              <div class="bg-blue-50/60 p-3 rounded-lg border border-blue-100 text-xs">
+                <p class="font-bold text-[#1e3a5f] mb-0.5">목표: ${log.goal}</p>
+                <p class="text-slate-700"><strong>준비 이유:</strong> ${log.reason}</p>
+              </div>
+
+              ${hasVideo || hasTranscript ? `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${hasVideo ? `
+                    <div class="bg-slate-900 text-white rounded-xl p-3 space-y-2">
+                      <span class="text-[11px] font-bold text-sky-300 block">▶ 첨부된 수업 자세 영상</span>
+                      <div id="admin-video-slot-${log.id}"></div>
+                      ${log.videoMemo ? `<p class="text-[11px] text-slate-300 bg-white/10 p-2 rounded-lg"><strong>구간 메모:</strong> ${log.videoMemo}</p>` : ''}
+                    </div>
+                  ` : ''}
+                  ${hasTranscript ? `
+                    <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3 space-y-2">
+                      <div class="flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold text-indigo-900">🎙 코칭 대화 녹음 &amp; 텍스트 변환록</span>
+                        <div id="admin-audio-slot-${log.id}"></div>
+                      </div>
+                      ${log.transcript ? `<p class="text-xs text-slate-700 whitespace-pre-line bg-white p-2.5 rounded-lg border border-indigo-100 leading-relaxed">${log.transcript}</p>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <div class="overflow-x-auto border border-slate-200 rounded-lg">
+                <table class="w-full text-left">
+                  <thead class="bg-slate-100 text-[11px] text-slate-600">
+                    <tr>
+                      <th class="py-1.5 px-2.5 text-center w-10">#</th>
+                      <th class="py-1.5 px-2.5">운동 종목</th>
+                      <th class="py-1.5 px-2.5 text-center w-20">무게</th>
+                      <th class="py-1.5 px-2.5 text-center w-20">횟수</th>
+                      <th class="py-1.5 px-2.5 text-center w-20">세트</th>
+                      <th class="py-1.5 px-2.5">수행 포인트</th>
+                    </tr>
+                  </thead>
+                  <tbody>${exRows}</tbody>
+                </table>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
+                  <strong class="text-emerald-900 block mb-0.5">잘하신 점 (Good)</strong>
+                  <p class="text-emerald-950">${log.good || '-'}</p>
+                </div>
+                <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200">
+                  <strong class="text-amber-900 block mb-0.5">보완할 동작 (Check)</strong>
+                  <p class="text-amber-950">${log.check || '-'}</p>
+                </div>
+                <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200">
+                  <strong class="text-sky-900 block mb-0.5">추천 홈케어 (Mission)</strong>
+                  <p class="text-sky-950">${log.mission || '-'}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      for (const log of memberLogs) {
+        if (log.videoBlobId) {
+          const vBlob = await getMediaBlob(log.videoBlobId);
+          const vSlot = document.getElementById(`admin-video-slot-${log.id}`);
+          if (vBlob && vSlot) {
+            vSlot.innerHTML = `<video src="${URL.createObjectURL(vBlob)}" controls playsinline class="w-full max-h-48 rounded-lg bg-black"></video>`;
+          }
+        } else if (log.videoUrl) {
+          const vSlot = document.getElementById(`admin-video-slot-${log.id}`);
+          const embedUrl = convertYoutubeToEmbed(log.videoUrl);
+          if (vSlot && embedUrl) {
+            vSlot.innerHTML = `<iframe src="${embedUrl}" class="w-full aspect-video rounded-lg border-0" allowfullscreen></iframe>`;
+          } else if (vSlot) {
+            vSlot.innerHTML = `<a href="${log.videoUrl}" target="_blank" class="inline-block px-2.5 py-1.5 bg-sky-500 text-white text-xs font-bold rounded-lg">유튜브 영상 보기 ↗</a>`;
+          }
+        }
+
+        if (log.audioBlobId) {
+          const aBlob = await getMediaBlob(log.audioBlobId);
+          const aSlot = document.getElementById(`admin-audio-slot-${log.id}`);
+          if (aBlob && aSlot) {
+            aSlot.innerHTML = `<audio src="${URL.createObjectURL(aBlob)}" controls class="h-7 max-w-[200px]"></audio>`;
+          }
+        }
+      }
+    }
+
+    function toggleLogDetail(elId) {
+      document.getElementById(elId).classList.toggle('hidden');
+    }
+
+    function formatLogKakaoText(log, member) {
+      const exLines = log.exercises.map((ex, i) =>
+        `${i + 1}. ${ex.name} (${ex.weight ? ex.weight + 'kg / ' : ''}${ex.reps} × ${ex.sets}세트)${ex.note ? ' - ' + ex.note : ''}`
+      ).join('\n');
+
+      const nextStr = log.nextDate ? log.nextDate.replace('T', ' ') : '추후 조율';
+
+      return `[바디채널] ${member.name} 회원님 ${log.sessionNum}회차 PT 수업 일지 (${log.date})
+담당 트레이너: ${member.trainer} | 컨디션: ${log.condition}
+
+■ 오늘의 핵심 목표
+- ${log.goal}
+
+■ 프로그램 구성 이유
+- ${log.reason}
+
+■ 오늘 진행한 운동 기록
+${exLines}
+
+■ 수업 피드백 & 홈케어 미션
+- 잘하신 점: ${log.good || '-'}
+- 보완 포인트: ${log.check || '-'}
+- 홈케어 미션: ${log.mission || '-'}
+
+■ 다음 수업 예정: ${nextStr}
+오늘도 수고 많으셨습니다! 궁금한 점은 언제든 편하게 말씀해 주세요.`;
+    }
+
+    function copyLogKakao(logId) {
+      const log = appData.logs.find(l => l.id === logId);
+      if (!log) return;
+      const member = appData.members.find(m => m.id === log.memberId);
+      const txt = formatLogKakaoText(log, member);
+      copyTextToClipboard(txt);
+    }
+
+    function openLogPrintModal(logId) {
+      const log = appData.logs.find(l => l.id === logId);
+      if (!log) return;
+      const member = appData.members.find(m => m.id === log.memberId);
+      currentPrintPlainText = formatLogKakaoText(log, member);
+
+      const exRowsHtml = Array.from({ length: Math.max(6, log.exercises.length) }).map((_, i) => {
+        const ex = log.exercises[i] || { name: '', weight: '', reps: '', sets: '', note: '' };
+        return `
+          <tr>
+            <td style="border:1px solid #94a3b8; padding:6px; text-align:center; background:#f8fafc; font-weight:700;">${i + 1}</td>
+            <td style="border:1px solid #94a3b8; padding:6px; font-weight:600;">${ex.name}</td>
+            <td style="border:1px solid #94a3b8; padding:6px; text-align:center;">${ex.weight}</td>
+            <td style="border:1px solid #94a3b8; padding:6px; text-align:center;">${ex.reps}</td>
+            <td style="border:1px solid #94a3b8; padding:6px; text-align:center;">${ex.sets}</td>
+            <td style="border:1px solid #94a3b8; padding:6px; font-size:11px;">${ex.note}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const nextStr = log.nextDate ? log.nextDate.replace('T', ' ') : '2026.   .   . (   요일)   :   ';
+      const roundInfo = getPackageRoundInfo(member, log.sessionNum);
+
+      document.getElementById('print-modal-title').textContent = `[인쇄 미리보기] ${member.name} 회원 누적 ${log.sessionNum}회차 PT 수업 일지`;
+      document.getElementById('print-area').innerHTML = `
+        <div style="font-family:'Malgun Gothic',sans-serif; color:#0f172a; line-height:1.45;">
+          <div style="border-bottom:2.5px solid #1e3a5f; padding-bottom:8px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:flex-end;">
+            <h1 style="margin:0; font-size:18px; font-weight:800;">[바디채널] PT 수업 일지 &amp; 회원 피드백</h1>
+            <span style="border:1.5px solid #1e3a5f; color:#1e3a5f; padding:2px 8px; font-size:12px; font-weight:700;">누적 ${member.packageCount}회권 (${roundInfo.roundLabel} · ${roundInfo.programLabel})</span>
+          </div>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:6px; width:16%;">고객 성함</th>
+              <td style="border:1px solid #94a3b8; padding:6px; text-align:center; font-weight:700; width:17%;">${member.name}</td>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:6px; width:17%;">담당 트레이너</th>
+              <td style="border:1px solid #94a3b8; padding:6px; text-align:center; width:17%;">${member.trainer}</td>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:6px; width:16%;">수업 일자</th>
+              <td style="border:1px solid #94a3b8; padding:6px; text-align:center; width:17%;">${log.date}</td>
+            </tr>
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:6px;">누적 진행 회차</th>
+              <td style="border:1px solid #94a3b8; padding:6px; text-align:center; font-weight:700;">누적 ${log.sessionNum} / ${member.packageCount}회 (${roundInfo.badgeText})</td>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:6px;">당일 컨디션</th>
+              <td colspan="3" style="border:1px solid #94a3b8; padding:6px; text-align:center; font-weight:700;">${log.condition}</td>
+            </tr>
+          </table>
+
+          <h3 style="font-size:13px; font-weight:800; color:#1e3a5f; border-left:3.5px solid #1e3a5f; padding-left:7px; margin:12px 0 6px 0;">1. 오늘의 수업 목표 및 프로그램 준비 이유</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:7px; width:24%;">오늘의 핵심 목표</th>
+              <td style="border:1px solid #94a3b8; padding:7px;">${log.goal}</td>
+            </tr>
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:7px;">프로그램 준비 이유</th>
+              <td style="border:1px solid #94a3b8; padding:7px;">${log.reason}</td>
+            </tr>
+          </table>
+
+          <h3 style="font-size:13px; font-weight:800; color:#1e3a5f; border-left:3.5px solid #1e3a5f; padding-left:7px; margin:12px 0 6px 0;">2. 당일 운동 수행 기록 (Workout Log)</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <thead>
+              <tr style="background:#1e3a5f; color:#fff;">
+                <th style="border:1px solid #94a3b8; padding:6px; width:7%;">순서</th>
+                <th style="border:1px solid #94a3b8; padding:6px; width:29%;">운동 종목 (타깃 부위)</th>
+                <th style="border:1px solid #94a3b8; padding:6px; width:11%;">무게(kg)</th>
+                <th style="border:1px solid #94a3b8; padding:6px; width:11%;">횟수</th>
+                <th style="border:1px solid #94a3b8; padding:6px; width:10%;">세트</th>
+                <th style="border:1px solid #94a3b8; padding:6px; width:32%;">수행 포인트 / 자세 메모</th>
+              </tr>
+            </thead>
+            <tbody>${exRowsHtml}</tbody>
+          </table>
+
+          <h3 style="font-size:13px; font-weight:800; color:#1e3a5f; border-left:3.5px solid #1e3a5f; padding-left:7px; margin:12px 0 6px 0;">3. 수업 후 회원 맞춤 피드백 &amp; 홈케어 처방</h3>
+          <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:12px;">
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:8px; width:28%;">오늘 잘하신 점 (Good)</th>
+              <td style="border:1px solid #94a3b8; padding:8px;">${log.good || '-'}</td>
+            </tr>
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:8px;">보완할 동작 / 주의점 (Check)</th>
+              <td style="border:1px solid #94a3b8; padding:8px;">${log.check || '-'}</td>
+            </tr>
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:8px;">추천 스트레칭 &amp; 홈케어 (Mission)</th>
+              <td style="border:1px solid #94a3b8; padding:8px;">${log.mission || '-'}</td>
+            </tr>
+          </table>
+
+          <table style="width:100%; border-collapse:collapse; font-size:12px;">
+            <tr>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:7px; width:22%;">다음 수업 예정일</th>
+              <td style="border:1px solid #94a3b8; padding:7px; text-align:center; width:38%;">${nextStr}</td>
+              <th style="border:1px solid #94a3b8; background:#f1f5f9; padding:7px; width:18%;">회원 확인</th>
+              <td style="border:1px solid #94a3b8; padding:7px; text-align:right; color:#64748b; width:22%;">(서명)</td>
+            </tr>
+          </table>
+        </div>
+      `;
+      document.getElementById('print-modal').classList.remove('hidden');
+    }
+
+    function closePrintModal() {
+      document.getElementById('print-modal').classList.add('hidden');
+    }
+
+    function copyPrintText() {
+      if (currentPrintPlainText) copyTextToClipboard(currentPrintPlainText);
+    }
+
+    // ==================== [탭 3: 지점장 3단계 운영평가] ====================
+    function onEvalMemberChange() {
+      const memberId = document.getElementById('eval-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      document.getElementById('eval-trainer-name').value = member.trainer;
+      document.getElementById('eval-member-spec').textContent = `${member.packageCount}회권 (${member.programLabel || getDefaultProgramLabel(member.packageCount)}) · ${member.weight}kg / 골격근 ${member.muscle}kg`;
+      document.getElementById('eval-medical-summary').textContent = member.medicalHistory;
+
+      const memberLogs = appData.logs
+        .filter(l => l.memberId === memberId)
+        .sort((a, b) => b.sessionNum - a.sessionNum);
+
+      if (memberLogs.length) {
+        const latest = memberLogs[0];
+        document.getElementById('eval-recent-log-date').textContent = `${latest.date} (${latest.sessionNum}회차 · 컨디션: ${latest.condition})`;
+        document.getElementById('eval-recent-log-summary').textContent =
+          `[목표] ${latest.goal} / [이유] ${latest.reason} / [피드백] ${latest.good}`;
+      } else {
+        document.getElementById('eval-recent-log-date').textContent = '기록 없음';
+        document.getElementById('eval-recent-log-summary').textContent = '아직 작성된 수업 일지가 없습니다. 일간 평가 시 24시간 내 일지 작성 여부를 우선 점검해 주세요.';
+      }
+
+      switchEvalStage(currentEvalStage);
+      renderEvalHistory(memberId);
+    }
+
+    function switchEvalStage(stage) {
+      currentEvalStage = stage;
+      ['daily', 'weekly', 'monthly'].forEach(st => {
+        const btn = document.getElementById(`eval-stage-${st}`);
+        if (st === stage) {
+          btn.className = 'eval-stage-btn px-4 py-2.5 rounded-xl text-sm font-bold border-2 border-[#1e3a5f] bg-[#1e3a5f] text-white transition';
+        } else {
+          btn.className = 'eval-stage-btn px-4 py-2.5 rounded-xl text-sm font-bold border-2 border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition';
+        }
+      });
+
+      const def = EVAL_DEFINITIONS[stage];
+      document.getElementById('eval-stage-desc').innerHTML = `<strong>${def.title}</strong><br>${def.desc}`;
+
+      const tbody = document.getElementById('eval-items-body');
+      tbody.innerHTML = def.items.map((item, idx) => `
+        <tr>
+          <td class="py-3 px-3.5 font-bold text-[#1e3a5f] bg-slate-50">${item.area}</td>
+          <td class="py-3 px-3.5 font-bold text-slate-900">${item.name}</td>
+          <td class="py-3 px-3.5 text-xs text-slate-700 leading-relaxed">${item.criteria}</td>
+          <td class="py-3 px-3.5 text-center">
+            <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden">
+              <label class="cursor-pointer">
+                <input type="radio" name="eval-status-${idx}" value="Pass" checked class="peer hidden" />
+                <span class="block px-3 py-1.5 text-xs font-bold bg-white text-slate-600 peer-checked:bg-emerald-600 peer-checked:text-white transition">Pass</span>
+              </label>
+              <label class="cursor-pointer border-l border-slate-300">
+                <input type="radio" name="eval-status-${idx}" value="보완" class="peer hidden" />
+                <span class="block px-3 py-1.5 text-xs font-bold bg-white text-slate-600 peer-checked:bg-rose-600 peer-checked:text-white transition">보완</span>
+              </label>
+            </div>
+          </td>
+          <td class="py-2.5 px-3">
+            <input type="text" id="eval-note-${idx}" placeholder="코칭 포인트 메모..." class="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#1e3a5f]" />
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function saveEvaluation(e) {
+      e.preventDefault();
+      const memberId = document.getElementById('eval-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const def = EVAL_DEFINITIONS[currentEvalStage];
+      const results = def.items.map((item, idx) => ({
+        area: item.area,
+        name: item.name,
+        status: document.querySelector(`input[name="eval-status-${idx}"]:checked`).value,
+        note: document.getElementById(`eval-note-${idx}`).value.trim()
+      }));
+
+      const newEval = {
+        id: 'ev_' + Date.now(),
+        memberId: memberId,
+        trainerName: document.getElementById('eval-trainer-name').value.trim() || member.trainer,
+        date: document.getElementById('eval-date').value,
+        stage: currentEvalStage,
+        results: results,
+        memo: document.getElementById('eval-coaching-memo').value.trim()
+      };
+
+      appData.evaluations.unshift(newEval);
+      persistAppData();
+      document.getElementById('eval-coaching-memo').value = '';
+      switchEvalStage(currentEvalStage);
+
+      showToast(`${member.name} 회원 운영평가(${def.title.split(' ')[1]})가 저장되었습니다.`);
+      refreshAllViews();
+    }
+
+    function renderEvalHistory(memberId) {
+      const list = appData.evaluations.filter(ev => ev.memberId === memberId);
+      document.getElementById('eval-history-count').textContent = `총 ${list.length}건`;
+      const container = document.getElementById('eval-history-container');
+
+      if (!list.length) {
+        container.innerHTML = `<div class="p-6 text-center text-sm text-slate-500 bg-slate-50 rounded-xl border border-slate-200">해당 회원의 운영평가 이력이 아직 없습니다.</div>`;
+        return;
+      }
+
+      const stageBadgeMap = {
+        daily: { label: '1단계 · 일간운영평가', cls: 'bg-blue-100 text-[#1e3a5f]' },
+        weekly: { label: '2단계 · 주간운영평가', cls: 'bg-indigo-100 text-indigo-800' },
+        monthly: { label: '3단계 · 월간운영평가', cls: 'bg-emerald-100 text-emerald-800' }
+      };
+
+      container.innerHTML = list.map(ev => {
+        const badge = stageBadgeMap[ev.stage] || stageBadgeMap.daily;
+        const passCnt = ev.results.filter(r => r.status === 'Pass').length;
+
+        const itemsHtml = ev.results.map(r => `
+          <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 last:border-0">
+            <div>
+              <span class="font-bold text-slate-700">[${r.area}] ${r.name}</span>
+              ${r.note ? `<span class="text-slate-500 ml-1.5">— ${r.note}</span>` : ''}
+            </div>
+            <span class="px-2 py-0.5 rounded font-bold text-[11px] ${r.status === 'Pass' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+              ${r.status}
+            </span>
+          </div>
+        `).join('');
+
+        return `
+          <div class="border border-slate-200 rounded-xl p-4 bg-white space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-extrabold ${badge.cls}">${badge.label}</span>
+                <span class="text-xs font-bold text-slate-700">${ev.date}</span>
+                <span class="text-xs text-slate-500">· 담당: ${ev.trainerName}</span>
+              </div>
+              <span class="text-xs font-extrabold ${passCnt === ev.results.length ? 'text-emerald-700' : 'text-amber-700'}">
+                통과 현황: ${passCnt} / ${ev.results.length} Pass
+              </span>
+            </div>
+            <div class="bg-slate-50 rounded-lg px-3 py-2 border border-slate-200/70">
+              ${itemsHtml}
+            </div>
+            ${ev.memo ? `<p class="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/70 rounded-lg px-3 py-2"><strong>지점장 코칭 메모:</strong> ${ev.memo}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== [탭 4: 월간 바디 리포트 & 누적 변화] ====================
+    function onReportMemberChange() {
+      const memberId = document.getElementById('report-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      document.getElementById('rep-cur-weight').value = member.currentWeight || member.weight || '';
+      document.getElementById('rep-cur-muscle').value = member.currentMuscle || member.muscle || '';
+      document.getElementById('rep-cur-fat').value = member.currentFatRate || member.fatRate || '';
+      document.getElementById('rep-doc-heading').textContent = `[월간 바디 리포트] ${member.name} 회원님`;
+
+      updateReportComparison();
+      renderExerciseProgress(memberId);
+      autoFillReportDraft();
+    }
+
+    function saveCurrentInbody() {
+      const memberId = document.getElementById('report-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      member.currentWeight = parseFloat(document.getElementById('rep-cur-weight').value) || member.weight;
+      member.currentMuscle = parseFloat(document.getElementById('rep-cur-muscle').value) || member.muscle;
+      member.currentFatRate = parseFloat(document.getElementById('rep-cur-fat').value) || member.fatRate;
+      persistAppData();
+
+      showToast(`${member.name} 회원의 현재 체성분 수치가 반영되었습니다.`);
+      refreshAllViews();
+    }
+
+    function updateReportComparison() {
+      const memberId = document.getElementById('report-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const curW = parseFloat(document.getElementById('rep-cur-weight').value) || member.weight || 0;
+      const curM = parseFloat(document.getElementById('rep-cur-muscle').value) || member.muscle || 0;
+      const curF = parseFloat(document.getElementById('rep-cur-fat').value) || member.fatRate || 0;
+
+      const diffW = (curW - (member.weight || 0)).toFixed(1);
+      const diffM = (curM - (member.muscle || 0)).toFixed(1);
+      const diffF = (curF - (member.fatRate || 0)).toFixed(1);
+
+      const fmtDiff = (val, unit, positiveGood = false) => {
+        const num = parseFloat(val);
+        if (isNaN(num) || num === 0) return `<span class="text-slate-500 font-bold">0.0${unit} 유지</span>`;
+        const sign = num > 0 ? '+' : '';
+        const isGood = positiveGood ? num > 0 : num < 0;
+        const color = isGood ? 'text-emerald-600' : 'text-sky-600';
+        return `<span class="${color} font-extrabold">${sign}${val}${unit}</span>`;
+      };
+
+      document.getElementById('report-comparison-cards').innerHTML = `
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between">
+          <span class="text-xs font-bold text-slate-500">체중 변화 (Weight)</span>
+          <div class="my-1.5 text-base font-extrabold text-slate-900">${member.weight || '-'}kg → ${curW || '-'}kg</div>
+          <div class="text-xs">누적 변화: ${fmtDiff(diffW, 'kg', false)}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between">
+          <span class="text-xs font-bold text-slate-500">골격근량 변화 (Muscle)</span>
+          <div class="my-1.5 text-base font-extrabold text-slate-900">${member.muscle || '-'}kg → ${curM || '-'}kg</div>
+          <div class="text-xs">누적 변화: ${fmtDiff(diffM, 'kg', true)}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between">
+          <span class="text-xs font-bold text-slate-500">체지방률 변화 (Body Fat)</span>
+          <div class="my-1.5 text-base font-extrabold text-slate-900">${member.fatRate || '-'}% → ${curF || '-'}%</div>
+          <div class="text-xs">누적 변화: ${fmtDiff(diffF, '%', false)}</div>
+        </div>
+      `;
+    }
+
+    function getExerciseSummary(memberId) {
+      const memberLogs = appData.logs
+        .filter(l => l.memberId === memberId)
+        .sort((a, b) => a.sessionNum - b.sessionNum);
+
+      const map = {};
+      memberLogs.forEach(log => {
+        log.exercises.forEach(ex => {
+          const w = parseFloat(ex.weight);
+          if (!ex.name || isNaN(w) || w <= 0) return;
+          if (!map[ex.name]) {
+            map[ex.name] = { name: ex.name, firstW: w, firstSession: log.sessionNum, lastW: w, lastSession: log.sessionNum };
+          } else {
+            map[ex.name].lastW = w;
+            map[ex.name].lastSession = log.sessionNum;
+          }
+        });
+      });
+      return Object.values(map);
+    }
+
+    function renderExerciseProgress(memberId) {
+      const summary = getExerciseSummary(memberId);
+      const container = document.getElementById('report-exercise-progress');
+
+      if (!summary.length) {
+        container.innerHTML = `<p class="text-slate-500 col-span-full">누적된 중량 운동 기록이 쌓이면 첫 회차와 최근 회차의 중량 변화가 자동으로 비교됩니다.</p>`;
+        return;
+      }
+
+      container.innerHTML = summary.map(item => {
+        const diff = (item.lastW - item.firstW).toFixed(1);
+        const diffBadge = parseFloat(diff) > 0
+          ? `<span class="text-emerald-700 font-extrabold">+${diff}kg 향상</span>`
+          : `<span class="text-slate-600 font-semibold">안정적 수행</span>`;
+        return `
+          <div class="bg-white border border-slate-200 rounded-lg p-2.5 flex items-center justify-between">
+            <div>
+              <strong class="text-slate-800 block">${item.name}</strong>
+              <span class="text-[11px] text-slate-500">${item.firstSession}회차(${item.firstW}kg) → ${item.lastSession}회차(${item.lastW}kg)</span>
+            </div>
+            <div>${diffBadge}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function autoFillReportDraft() {
+      const memberId = document.getElementById('report-member-select').value;
+      const member = appData.members.find(m => m.id === memberId);
+      if (!member) return;
+
+      const memberLogs = appData.logs
+        .filter(l => l.memberId === memberId)
+        .sort((a, b) => a.sessionNum - b.sessionNum);
+
+      const curW = parseFloat(document.getElementById('rep-cur-weight').value) || member.weight || 0;
+      const curM = parseFloat(document.getElementById('rep-cur-muscle').value) || member.muscle || 0;
+      const curF = parseFloat(document.getElementById('rep-cur-fat').value) || member.fatRate || 0;
+
+      const monthNum = new Date().getMonth() + 1;
+      const startDate = memberLogs.length ? memberLogs[0].date : member.measureDate;
+      const endDate = memberLogs.length ? memberLogs[memberLogs.length - 1].date : new Date().toISOString().split('T')[0];
+
+      document.getElementById('rep-title').value = `[${monthNum}월 월간 바디 리포트] ${member.name} 회원님`;
+      document.getElementById('rep-period').value = `담당 트레이너: ${member.trainer} | 기간: ${startDate} ~ ${endDate} (누적 ${memberLogs.length}회 진행)`;
+
+      document.getElementById('rep-body-change').value =
+        `체중 (${member.weight}kg → ${curW}kg) / 골격근량 (${member.muscle}kg → ${curM}kg) / 체지방률 (${member.fatRate}% → ${curF}%)`;
+
+      document.getElementById('rep-posture-change').value =
+        memberLogs.length
+          ? `초기 불편 부위(${member.medicalHistory.split('\n')[0]}) 안정화 및 동작 가동범위·코어 컨트롤 개선`
+          : '기본 정렬 및 관절 가동성 안정화 진행 중';
+
+      const exSummary = getExerciseSummary(memberId);
+      document.getElementById('rep-perf-change').value = exSummary.length
+        ? exSummary.slice(0, 2).map(e => `${e.name} ${e.firstW}kg → ${e.lastW}kg 안정적 수행`).join(', ')
+        : '기초 맨몸 및 코어 안정화 루틴 수행 능력 향상';
+
+      const recentGood = memberLogs.length ? memberLogs[memberLogs.length - 1].good : '주 2회 이상 규칙적인 출석 및 수업 집중도 우수';
+      const recentCheck = memberLogs.length ? memberLogs[memberLogs.length - 1].check : '평일 수면 시간 확보 및 비수업일 가벼운 스트레칭 병행 권장';
+
+      document.getElementById('rep-habit-good').value = recentGood;
+      document.getElementById('rep-habit-check').value = recentCheck || '피로 누적 시 충분한 수분 섭취 및 회복 수면 관리 필요';
+
+      document.getElementById('rep-next-task').value = '코어 안정화 기반 전신 근력 강화 및 체지방 추가 감량·체형 밸런스 완성';
+      document.getElementById('rep-next-program').value = '주 2회 맞춤 근력 수업 + 비수업일 10분 홈케어 스트레칭 루틴 병행';
+
+      document.getElementById('rep-trainer-comment').value =
+        `지난 한 달간 바쁜 일정 속에서도 꾸준히 출석해 주셔서 감사합니다. 특히 초기보다 움직임의 안정성과 근지구력이 눈에 띄게 좋아지셨습니다. 다음 달에는 설정한 핵심 과제에 집중해 일상생활이 훨씬 가볍고 탄탄한 몸을 만들어 보겠습니다!`;
+    }
+
+    function formatReportPlainText() {
+      const title = document.getElementById('rep-title').value;
+      const period = document.getElementById('rep-period').value;
+      const bodyChg = document.getElementById('rep-body-change').value;
+      const postureChg = document.getElementById('rep-posture-change').value;
+      const perfChg = document.getElementById('rep-perf-change').value;
+      const habitGood = document.getElementById('rep-habit-good').value;
+      const habitCheck = document.getElementById('rep-habit-check').value;
+      const nextTask = document.getElementById('rep-next-task').value;
+      const nextProg = document.getElementById('rep-next-program').value;
+      const comment = document.getElementById('rep-trainer-comment').value;
+
+      return `${title}
+${period}
+
+1. 한 달간의 핵심 변화 (객관적 데이터)
+- 체성분 변화: ${bodyChg}
+- 체형 및 통증 개선: ${postureChg}
+- 수행 능력 향상: ${perfChg}
+
+2. 일상 습관 및 컨디션 리뷰
+- 잘 지켜진 점: ${habitGood}
+- 보완할 점: ${habitCheck}
+
+3. 다음 달 핵심 목표 및 로드맵
+- 집중 과제: ${nextTask}
+- 프로그램 방향: ${nextProg}
+
+4. 트레이너 한마디
+${comment}`;
+    }
+
+    function copyReportKakao() {
+      copyTextToClipboard(formatReportPlainText());
+    }
+
+    function openReportPrintModal() {
+      const title = document.getElementById('rep-title').value;
+      const period = document.getElementById('rep-period').value;
+      const bodyChg = document.getElementById('rep-body-change').value;
+      const postureChg = document.getElementById('rep-posture-change').value;
+      const perfChg = document.getElementById('rep-perf-change').value;
+      const habitGood = document.getElementById('rep-habit-good').value;
+      const habitCheck = document.getElementById('rep-habit-check').value;
+      const nextTask = document.getElementById('rep-next-task').value;
+      const nextProg = document.getElementById('rep-next-program').value;
+      const comment = document.getElementById('rep-trainer-comment').value;
+
+      currentPrintPlainText = formatReportPlainText();
+      document.getElementById('print-modal-title').textContent = `[인쇄 미리보기] ${title}`;
+      document.getElementById('print-area').innerHTML = `
+        <div style="font-family:'Malgun Gothic',sans-serif; color:#0f172a; line-height:1.55; padding:8px;">
+          <div style="border-bottom:3px solid #1e3a5f; padding-bottom:10px; margin-bottom:16px;">
+            <span style="font-size:11px; font-weight:800; color:#1e3a5f; letter-spacing:0.05em;">BODY CHANNEL · MONTHLY BODY REPORT</span>
+            <h1 style="margin:4px 0; font-size:20px; font-weight:800;">${title}</h1>
+            <p style="margin:0; font-size:12px; color:#475569;">${period}</p>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <h3 style="font-size:14px; font-weight:800; color:#1e3a5f; border-left:4px solid #1e3a5f; padding-left:8px; margin:0 0 8px 0;">1. 한 달간의 핵심 변화 (객관적 데이터)</h3>
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; width:24%; text-align:left;">체성분 변화</th>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:700;">${bodyChg}</td>
+              </tr>
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; text-align:left;">체형 및 통증 개선</th>
+                <td style="border:1px solid #cbd5e1; padding:8px;">${postureChg}</td>
+              </tr>
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; text-align:left;">수행 능력 향상</th>
+                <td style="border:1px solid #cbd5e1; padding:8px;">${perfChg}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <h3 style="font-size:14px; font-weight:800; color:#1e3a5f; border-left:4px solid #1e3a5f; padding-left:8px; margin:0 0 8px 0;">2. 일상 습관 및 컨디션 리뷰</h3>
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; width:24%; text-align:left;">잘 지켜진 점</th>
+                <td style="border:1px solid #cbd5e1; padding:8px;">${habitGood}</td>
+              </tr>
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; text-align:left;">보완할 점</th>
+                <td style="border:1px solid #cbd5e1; padding:8px;">${habitCheck}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="margin-bottom:16px;">
+            <h3 style="font-size:14px; font-weight:800; color:#1e3a5f; border-left:4px solid #1e3a5f; padding-left:8px; margin:0 0 8px 0;">3. 다음 달 핵심 목표 및 로드맵</h3>
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px;">
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; width:24%; text-align:left;">집중 과제</th>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:700;">${nextTask}</td>
+              </tr>
+              <tr>
+                <th style="border:1px solid #cbd5e1; background:#f1f5f9; padding:8px; text-align:left;">프로그램 방향</th>
+                <td style="border:1px solid #cbd5e1; padding:8px;">${nextProg}</td>
+              </tr>
+            </table>
+          </div>
+
+          <div style="border:1.5px solid #1e3a5f; background:#f8fafc; padding:12px 14px; border-radius:8px;">
+            <h3 style="font-size:13.5px; font-weight:800; color:#1e3a5f; margin:0 0 6px 0;">4. 트레이너 한마디</h3>
+            <p style="margin:0; font-size:12.5px; white-space:pre-line;">${comment}</p>
+          </div>
+        </div>
+      `;
+      document.getElementById('print-modal').classList.remove('hidden');
+    }
+
+    // ==================== 엑셀(CSV) 내보내기 & JSON 백업 ====================
+    function exportCSV() {
+      const headers = ['구분', '회원명', '담당트레이너', '일자', '회차/단계', '핵심내용/목표', '피드백/코칭메모'];
+      const rows = [headers];
+
+      appData.logs.forEach(l => {
+        const m = appData.members.find(x => x.id === l.memberId) || { name: '미상', trainer: '-' };
+        rows.push([
+          'PT수업일지',
+          m.name,
+          m.trainer,
+          l.date,
+          `${l.sessionNum}회차 (${l.condition})`,
+          l.goal,
+          `잘한점: ${l.good} / 미션: ${l.mission}`
+        ]);
+      });
+
+      appData.evaluations.forEach(ev => {
+        const m = appData.members.find(x => x.id === ev.memberId) || { name: '미상', trainer: '-' };
+        const passCnt = ev.results.filter(r => r.status === 'Pass').length;
+        rows.push([
+          '3단계운영평가',
+          m.name,
+          ev.trainerName,
+          ev.date,
+          `${ev.stage} (${passCnt}/${ev.results.length} Pass)`,
+          ev.results.map(r => `${r.name}:${r.status}`).join(' | '),
+          ev.memo
+        ]);
+      });
+
+      const csvContent = '\uFEFF' + rows.map(r =>
+        r.map(cell => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')
+      ).join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `바디채널_PT운영평가_수업일지_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('엑셀(CSV) 파일이 다운로드되었습니다.');
+    }
+
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `바디채널_데이터백업_${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('전체 데이터 백업(JSON) 파일이 저장되었습니다.');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.members && parsed.logs && parsed.evaluations) {
+            appData = parsed;
+            persistAppData();
+            refreshAllViews();
+            showToast('백업 데이터를 성공적으로 불러왔습니다.');
+          } else {
+            showToast('올바른 바디채널 백업 파일 형식이 아닙니다.', true);
+          }
+        } catch (err) {
+          showToast('백업 파일을 읽는 중 오류가 발생했습니다.', true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+  </script>
+</body>
+</html>
