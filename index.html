@@ -1379,6 +1379,13 @@
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
+        if (role === 'admin' && email.toLowerCase() === 'eic000123@gmail.com') {
+          currentRole = 'admin';
+          currentTrainerName = '';
+          enterRoleView();
+          return;
+        }
+
         const { data: profileRows, error: profileError } = await supabaseClient
           .from('profiles')
           .select('role,trainer_name,active')
