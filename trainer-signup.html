@@ -9,9 +9,13 @@
   <style>
     body { font-family:'Noto Sans KR',sans-serif; background:linear-gradient(135deg,#eff6ff,#f8fafc); color:#0f172a; }
     @media (max-width:640px) {
-      main { padding:20px 12px 40px; }
+      html { -webkit-text-size-adjust: 100%; }
+      body { font-size: 15px; word-break: keep-all; overflow-wrap: break-word; }
+      header h1 { line-height: 1.3; }
+      main { padding:16px 12px 32px; }
       #signup-card { padding:18px 16px; border-radius:18px; }
-      input,textarea,button { min-height:44px; font-size:14px; }
+      input,textarea,button { min-height:48px; font-size:16px !important; }
+      textarea { min-height:110px; }
     }
   </style>
 </head>
