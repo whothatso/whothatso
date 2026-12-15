@@ -3832,7 +3832,7 @@ ${comment}`;
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = async function(e) {
         try {
           const parsed = JSON.parse(e.target.result);
           if (parsed.members && parsed.logs && parsed.evaluations) {
@@ -3855,6 +3855,6 @@ ${comment}`;
       event.target.value = '';
     }
   </script>
-  <script src="trainer-admin.js"></script>
+  <script src="trainer-admin.js?v=20261215-approval-fix"></script>
 </body>
 </html>
