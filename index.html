@@ -2655,7 +2655,7 @@
       document.getElementById('member-form-reset-btn').classList.add('hidden');
     }
 
-    function deleteMember(memberId) {
+    async function deleteMember(memberId) {
       const m = appData.members.find(item => item.id === memberId);
       if (!m) return;
 
@@ -2672,11 +2672,22 @@
         return;
       }
 
+      if (currentRole === 'admin') {
+        const { error } = await supabaseClient
+          .from('branch_evaluations')
+          .delete()
+          .eq('member_id', memberId);
+        if (error) {
+          showToast(error.message || '회원 운영평가를 삭제하지 못했습니다.', true);
+          return;
+        }
+      }
+
       appData.members = appData.members.filter(item => item.id !== memberId);
       appData.logs = appData.logs.filter(item => item.memberId !== memberId);
       appData.evaluations = appData.evaluations.filter(item => item.memberId !== memberId);
       pendingDeleteMemberId = null;
-      persistAppData();
+      await persistAppData();
       refreshAllViews();
       showToast(`${m.name} 회원 프로필이 삭제되었습니다.`);
     }
@@ -2793,17 +2804,6 @@
       tbody.innerHTML = '';
       for (let i = 0; i < count; i++) {
         addExerciseRow();
-      if (currentRole === 'admin') {
-        const { error } = await supabaseClient
-          .from('branch_evaluations')
-          .delete()
-          .eq('member_id', memberId);
-        if (error) {
-          showToast(error.message || '회원 운영평가를 삭제하지 못했습니다.', true);
-          return;
-        }
-      }
-
       }
     }
 
@@ -3404,6 +3404,7 @@ ${exLines}
 
     async function saveEvaluation(e) {
       e.preventDefault();
+      if (currentRole !== 'admin') return;
       const memberId = document.getElementById('eval-member-select').value;
       const member = appData.members.find(m => m.id === memberId);
       if (!member) return;
@@ -3426,8 +3427,13 @@ ${exLines}
         memo: document.getElementById('eval-coaching-memo').value.trim()
       };
 
+      try {
+        await saveProtectedEvaluation(newEval);
+      } catch (error) {
+        showToast(error.message || '운영평가를 저장하지 못했습니다.', true);
+        return;
+      }
       appData.evaluations.unshift(newEval);
-      persistAppData();
       document.getElementById('eval-coaching-memo').value = '';
       switchEvalStage(currentEvalStage);
 
@@ -3436,6 +3442,7 @@ ${exLines}
     }
 
     function renderEvalHistory(memberId) {
+      if (currentRole !== 'admin') return;
       const list = appData.evaluations.filter(ev => ev.memberId === memberId);
       document.getElementById('eval-history-count').textContent = `총 ${list.length}건`;
       const container = document.getElementById('eval-history-container');
@@ -3603,12 +3610,6 @@ ${exLines}
             <div>${diffBadge}</div>
           </div>
         `;
-      try {
-        await saveProtectedEvaluation(newEval);
-      } catch (error) {
-        showToast(error.message || '운영평가를 저장하지 못했습니다.', true);
-        return;
-      }
       }).join('');
     }
 
