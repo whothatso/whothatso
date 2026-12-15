@@ -1426,7 +1426,6 @@
       });
     }
 
-    function showRoleLogin(role) {
     async function loadProtectedEvaluations() {
       if (currentRole !== 'admin') {
         appData.evaluations = [];
@@ -1461,6 +1460,7 @@
       if (error) throw error;
     }
 
+    function showRoleLogin(role) {
       document.querySelectorAll('.role-tab').forEach(tab => {
         tab.className = 'role-tab py-2 rounded-lg text-xs font-extrabold text-slate-600';
       });
