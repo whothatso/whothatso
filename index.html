@@ -1345,13 +1345,13 @@
       evaluations: []
     };
 
-    async function persistAppData() {
     function removeEvaluationsFromSharedData(data) {
       const sharedData = { ...data };
       delete sharedData.evaluations;
       return sharedData;
     }
 
+    async function persistAppData() {
       try {
         const sharedData = removeEvaluationsFromSharedData(appData);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(sharedData));
@@ -1363,7 +1363,7 @@
             'Content-Type': 'application/json',
             'Prefer': 'resolution=merge-duplicates'
           },
-          body: JSON.stringify({ key: 'main', value: appData, updated_at: new Date().toISOString() })
+          body: JSON.stringify({ key: 'main', value: sharedData, updated_at: new Date().toISOString() })
         });
       } catch (e) {
         console.warn('Shared data save failed:', e);
